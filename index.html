@@ -1288,6 +1288,16 @@
   .job-card__imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
   .job-card__imgs img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--c-border); background: var(--c-bg-2); }
   .job-card__admin button { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--c-border); background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .job-card__admin button.is-danger { color: #DC2626; border-color: #FECACA; }
+  /* 편집 모드: 게시판 줄 오른쪽에 수정·삭제(펼치지 않아도 보이게) */
+  .jb-item.has-admin { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .jb-item.has-admin > .jb-body { grid-column: 1 / -1; }
+  .jb-admin { align-items: center; padding: 0 14px 0 4px; }
+  .jb-item.has-admin:hover .jb-admin, .jb-item.has-admin.is-open .jb-admin { background: var(--c-bg-2); }
+  @media (max-width: 680px) {
+    .jb-item.has-admin { grid-template-columns: minmax(0, 1fr); }
+    .jb-admin { justify-content: flex-end; padding: 0 12px 10px; }
+  }
   @media (max-width: 760px) { .job-grid { grid-template-columns: 1fr; } }
   @media (max-width: 420px) { .job-card__meta { grid-template-columns: 1fr; } }
   .g-rv { margin: 0 0 28px; }
@@ -3703,7 +3713,7 @@ function applyFirestoreData(data) {
     });
   }
   if (data.reviews)     REVIEWS_DATA     = data.reviews;
-  if (Array.isArray(data.jobs)) JOBS_DATA = data.jobs;
+  if (Array.isArray(data.jobs)) JOBS_DATA = data.jobs.filter(j => jobDeadline(j).open); // 마감일 지난 글은 자동으로 내림(다음 저장 때 목록에서도 빠짐)
   if (Array.isArray(data.kegJobs)) KEG_JOBS = data.kegJobs;
   if (data.books)       Object.assign(BOOKS_DATA, data.books);
 }
@@ -3760,7 +3770,7 @@ async function saveData() {
     db.collection('curriculum').doc('ui').set({ ui: UI_DATA, updatedAt }),
     db.collection('curriculum').doc('instructors').set({ instructors: INSTRUCTORS_DATA, updatedAt }),
     db.collection('curriculum').doc('reviews').set({ reviews: REVIEWS_DATA, updatedAt }),
-    db.collection('curriculum').doc('jobs').set({ jobs: JOBS_DATA, updatedAt }),
+    db.collection('curriculum').doc('jobs').set({ jobs: JOBS_DATA.filter(j => jobDeadline(j).open), updatedAt }),
     db.collection('curriculum').doc('books').set({ books: BOOKS_DATA, updatedAt }),
   ]);
   _knownDeptIds = new Set(currentDeptIds);
@@ -6833,7 +6843,7 @@ const JOB_FIELDS = [
   { key: 'type',     label: '고용 형태',        type: 'text', placeholder: '예: 정규직 (수습 3개월)' },
   { key: 'pay',      label: '급여 (선택)',      type: 'text', placeholder: '예: 연 2,800만 원 · 면접 후 협의' },
   { key: 'deadline', label: '마감일',          type: 'text', placeholder: '예: 2026-12-31 또는 상시',
-    hint: '날짜를 넣으면 마감일이 지난 뒤 상담 화면에서 자동으로 숨겨져요' },
+    hint: '날짜를 넣으면 마감일 다음 날 목록에서 자동으로 내려가요. 상시 모집은 비워 두세요' },
   { key: 'text',     label: '상세 내용 (선택)', type: 'textarea', rows: 5 },
 ];
 // 공고 링크 한 건을 사이트 서버(/api/job-link)가 읽어서 칸을 채움. 받아 온 값이 있는 칸만 덮어씀
@@ -6903,7 +6913,7 @@ function renderJobsPage() {
   const em = isEditMode;
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const list = JOBS_DATA.map((j, i) => ({ j, i, dl: jobDeadline(j) }))
-    .filter(x => em || x.dl.open)
+    .filter(x => x.dl.open)   // 11/30 마감일(D-day) 지난 글은 편집 모드에서도 내림
     .sort((a, b) => (b.dl.open - a.dl.open) || (a.dl.diff - b.dl.diff) || (b.i - a.i));
   const keg = kegVisible();
   updateIndicator(currentPage);
@@ -6940,11 +6950,11 @@ function renderJobsPage() {
   };
   const bodyHtml = (text, imgs) => (text ? `<div class="jb-text">${esc(text).split(NL).join('<br>')}</div>` : '')
     + (imgs.length ? `<div class="job-card__imgs">${imgs.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>`).join('')}</div>` : '');
-  const row = ({ title, sub, date, right, body, cls, lead }) => `<li class="jb-item${cls ? ' ' + cls : ''}">
+  const row = ({ title, sub, date, right, body, cls, lead, admin }) => `<li class="jb-item${cls ? ' ' + cls : ''}${admin ? ' has-admin' : ''}">
       <button type="button" class="jb-row" aria-expanded="false" onclick="toggleJobRow(this)">
         ${lead || ''}<span class="jb-main"><span class="jb-title">${isNew(date) ? '<b class="jb-new">N</b>' : ''}${esc(title)}</span>${sub ? `<span class="jb-sub">${esc(sub)}</span>` : ''}</span>
         <span class="jb-side">${right || ''}<span class="jb-date">${esc(md(date))}</span><i class="jb-chev" aria-hidden="true"></i></span>
-      </button>
+      </button>${admin ? `<span class="jb-admin job-card__admin">${admin}</span>` : ''}
       <div class="jb-body" hidden>${body}</div>
     </li>`;
 
@@ -6955,15 +6965,15 @@ function renderJobsPage() {
     const link = /^https?:\/\//.test(String(j.link || '').trim()) ? esc(j.link.trim()) : '';
     const body = (meta ? `<dl class="job-card__meta">${meta}</dl>` : '')
       + (String(j.text || '').trim() ? `<div class="jb-text">${esc(j.text.trim()).split(NL).join('<br>')}</div>` : '')
-      + ((link || em) ? `<div class="jb-foot">${link ? `<a class="job-card__link" href="${link}" target="_blank" rel="noopener">공고 자세히 보기 ›</a>` : '<span></span>'}`
-        + (em ? `<span class="job-card__admin"><button type="button" onclick="editJob(${i})">수정</button><button type="button" onclick="deleteJob(${i})">삭제</button></span>` : '') + `</div>` : '');
+      + (link ? `<div class="jb-foot"><a class="job-card__link" href="${link}" target="_blank" rel="noopener">공고 자세히 보기 ›</a></div>` : '');
+    const admin = em ? `<button type="button" onclick="editJob(${i})">수정</button><button type="button" class="is-danger" onclick="deleteJob(${i})">삭제</button>` : '';
     const sub = [j.dept, j.place, j.type, j.pay].filter(v => String(v || '').trim()).join(' · ');
     // 회사 로고(없으면 대표 이미지, 그것도 없거나 깨지면 회사 이름 첫 글자)
     const ini = String(j.company || '').replace(/\(주\)|㈜|주식회사|\s/g, '').charAt(0) || '·';
     const logo = /^https:\/\//.test(String(j.logo || '')) ? String(j.logo) : '';
     const lead = `<span class="jb-logo${logo ? '' : ' is-empty'}${j.logoKind === 'image' ? ' is-photo' : ''}"><b class="jb-logo__ini">${esc(ini)}</b>`
       + (logo ? `<img src="${esc(logo)}" alt="${esc(j.company)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('is-empty');this.remove()">` : '') + `</span>`;
-    return row({ title: [j.company, j.title].filter(Boolean).join(' · '), sub, date: j.date, right: `<span class="dday-pill ${dl.cls}">${esc(dl.label)}</span>`, body, cls: dl.open ? '' : 'is-closed', lead });
+    return row({ title: [j.company, j.title].filter(Boolean).join(' · '), sub, date: j.date, right: `<span class="dday-pill ${dl.cls}">${esc(dl.label)}</span>`, body, cls: dl.open ? '' : 'is-closed', lead, admin });
   });
   const kegRow = p => {
     const { text, imgs } = kegParts(p), title = cleanTitle(p.title);
