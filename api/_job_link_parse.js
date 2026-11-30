@@ -143,4 +143,26 @@ function parseJobPage(html, url, source) {
   };
 }
 
-module.exports = { parseJobPage, shortPlace, guessDept };
+// ── 회사 로고·대표 이미지 ──
+// 공고 화면의 회사 이름 링크 → 잡코리아 기업정보 주소
+function companyPageUrl(html) {
+  const a = html.match(/data-sentry-component="CompanyName"[\s\S]{0,400}?href="(https:\/\/www\.jobkorea\.co\.kr\/Recruit\/Co_Read\/C\/\d+)"/);
+  const b = html.match(/href="(https:\/\/www\.jobkorea\.co\.kr\/Recruit\/Co_Read\/C\/\d+)"/); // 추천 공고 링크는 ?Oem_Code가 붙어 있어 걸러짐
+  return (a || b || [])[1] || '';
+}
+const https = u => (u.startsWith('//') ? 'https:' + u : u).replace(/^http:\/\//, 'https://');
+// 기업정보 화면: 1순위 회사 로고, 2순위 회사 소개 사진 첫 장
+function imageFromCompanyPage(html) {
+  const logo = html.match(/class="logo"\s*>\s*<img[^>]+src="([^"]*Co_Logo[^"]+)"/i) || html.match(/<img[^>]+src="([^"]*\/Co_Logo\/Logo\/[^"]+)"/i);
+  if (logo) return { url: https(decode(logo[1])), kind: 'logo' };
+  const vis = html.match(/(https?:)?\/\/file\d*\.jobkorea\.co\.kr\/Company\/Visual_Co\/Image_Thumb_View_CoRead\.asp\?FN=[^"'\s)\\]+/i);
+  if (vis) return { url: https(decode(vis[0])), kind: 'image' };
+  return null;
+}
+// 공고 상세요강(본문 틀): 첫 이미지
+function imageFromPostBody(html) {
+  const m = html.match(/<img[^>]+src="((?:https?:)?\/\/[^"]+\.(?:jpe?g|png|gif|webp)(?:\?[^"]*)?)"/i);
+  return m ? { url: https(decode(m[1])), kind: 'image' } : null;
+}
+
+module.exports = { parseJobPage, shortPlace, guessDept, companyPageUrl, imageFromCompanyPage, imageFromPostBody };

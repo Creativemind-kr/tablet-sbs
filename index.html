@@ -1238,6 +1238,11 @@
   .jb-item + .jb-item { border-top: 1px solid var(--c-border); }
   .jb-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 13px 16px; text-align: left; background: none; border: 0; cursor: pointer; font: inherit; color: inherit; }
   .jb-row:hover, .jb-item.is-open .jb-row { background: var(--c-bg-2); }
+  .jb-logo { position: relative; flex-shrink: 0; width: 76px; height: 48px; border-radius: 10px; border: 1px solid var(--c-border); background: #fff; display: grid; place-items: center; overflow: hidden; }
+  .jb-logo img { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 4px 6px; object-fit: contain; background: #fff; }
+  .jb-logo.is-photo img { padding: 0; object-fit: cover; }
+  .jb-logo__ini { font-size: 19px; font-weight: 800; color: var(--js, #7C3AED); }
+  .jb-logo.is-empty { background: #F5F3FF; border-color: #E9E3FD; }
   .jb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .jb-title { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .jb-sub { font-size: 13px; line-height: 1.45; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1253,6 +1258,7 @@
   .jb-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   @media (max-width: 680px) {
     .jb-row { align-items: flex-start; padding: 12px 12px; gap: 10px; }
+    .jb-logo { width: 60px; height: 40px; border-radius: 8px; }
     .jb-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .jb-side { flex-direction: column; align-items: flex-end; gap: 6px; }
     .jb-body { padding: 4px 12px 14px; }
@@ -6819,6 +6825,8 @@ const JOB_FIELDS = [
     action: { label: '링크로 채우기', fn: 'fillJobFromLink' },
     hint: '잡코리아 공고 주소를 넣고 누르면 회사명·모집 분야·마감일 등이 아래 칸에 채워져요. 저장 전에 한 번 확인해 주세요' },
   { key: 'company',  label: '회사명',          type: 'text', placeholder: '예: (주)OO디자인' },
+  { key: 'logo',     label: '회사 로고 · 대표 이미지 (선택)', type: 'file-drop',
+    hint: '목록 맨 앞에 보여요. 링크로 채우기를 누르면 잡코리아의 회사 로고(없으면 회사 사진·공고 이미지)를 가져와요' },
   { key: 'title',    label: '모집 분야',        type: 'text', placeholder: '예: 웹디자이너 (신입·경력)' },
   { key: 'dept',     label: '관련 학과',        type: 'text', placeholder: '예: 웹디자인, 시각편집' },
   { key: 'place',    label: '근무지',          type: 'text', placeholder: '예: 천안 불당동' },
@@ -6844,6 +6852,13 @@ async function fillJobFromLink(btn) {
       const v = String(d.job[k] || '').trim(), el = document.getElementById('emf-' + k);
       if (v && el) { el.value = v; n++; }
     });
+    if (d.job.logo && _emCfg) {
+      _emCfg.defaults = Object.assign({}, _emCfg.defaults, { logo: d.job.logo, logoKind: d.job.logoKind || '' });
+      _emData.logoKind = d.job.logoKind || ''; delete _emPending.logo;
+      const prev = document.getElementById('emf-prev-logo');
+      if (prev) prev.innerHTML = `<img src="${String(d.job.logo).replace(/"/g, '&quot;')}" onerror="this.style.display='none'">`;
+      n++;
+    }
     showToast(n ? '공고 내용을 채웠어요. 확인 후 저장해 주세요' : '채울 내용을 찾지 못했어요', n ? '' : 'error');
   } catch (e) {
     showToast('공고를 불러오지 못했어요', 'error');
@@ -6925,9 +6940,9 @@ function renderJobsPage() {
   };
   const bodyHtml = (text, imgs) => (text ? `<div class="jb-text">${esc(text).split(NL).join('<br>')}</div>` : '')
     + (imgs.length ? `<div class="job-card__imgs">${imgs.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>`).join('')}</div>` : '');
-  const row = ({ title, sub, date, right, body, cls }) => `<li class="jb-item${cls ? ' ' + cls : ''}">
+  const row = ({ title, sub, date, right, body, cls, lead }) => `<li class="jb-item${cls ? ' ' + cls : ''}">
       <button type="button" class="jb-row" aria-expanded="false" onclick="toggleJobRow(this)">
-        <span class="jb-main"><span class="jb-title">${isNew(date) ? '<b class="jb-new">N</b>' : ''}${esc(title)}</span>${sub ? `<span class="jb-sub">${esc(sub)}</span>` : ''}</span>
+        ${lead || ''}<span class="jb-main"><span class="jb-title">${isNew(date) ? '<b class="jb-new">N</b>' : ''}${esc(title)}</span>${sub ? `<span class="jb-sub">${esc(sub)}</span>` : ''}</span>
         <span class="jb-side">${right || ''}<span class="jb-date">${esc(md(date))}</span><i class="jb-chev" aria-hidden="true"></i></span>
       </button>
       <div class="jb-body" hidden>${body}</div>
@@ -6943,7 +6958,12 @@ function renderJobsPage() {
       + ((link || em) ? `<div class="jb-foot">${link ? `<a class="job-card__link" href="${link}" target="_blank" rel="noopener">공고 자세히 보기 ›</a>` : '<span></span>'}`
         + (em ? `<span class="job-card__admin"><button type="button" onclick="editJob(${i})">수정</button><button type="button" onclick="deleteJob(${i})">삭제</button></span>` : '') + `</div>` : '');
     const sub = [j.dept, j.place, j.type, j.pay].filter(v => String(v || '').trim()).join(' · ');
-    return row({ title: [j.company, j.title].filter(Boolean).join(' · '), sub, date: j.date, right: `<span class="dday-pill ${dl.cls}">${esc(dl.label)}</span>`, body, cls: dl.open ? '' : 'is-closed' });
+    // 회사 로고(없으면 대표 이미지, 그것도 없거나 깨지면 회사 이름 첫 글자)
+    const ini = String(j.company || '').replace(/\(주\)|㈜|주식회사|\s/g, '').charAt(0) || '·';
+    const logo = /^https:\/\//.test(String(j.logo || '')) ? String(j.logo) : '';
+    const lead = `<span class="jb-logo${logo ? '' : ' is-empty'}${j.logoKind === 'image' ? ' is-photo' : ''}"><b class="jb-logo__ini">${esc(ini)}</b>`
+      + (logo ? `<img src="${esc(logo)}" alt="${esc(j.company)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('is-empty');this.remove()">` : '') + `</span>`;
+    return row({ title: [j.company, j.title].filter(Boolean).join(' · '), sub, date: j.date, right: `<span class="dday-pill ${dl.cls}">${esc(dl.label)}</span>`, body, cls: dl.open ? '' : 'is-closed', lead });
   });
   const kegRow = p => {
     const { text, imgs } = kegParts(p), title = cleanTitle(p.title);
@@ -6977,13 +6997,14 @@ function _jobFromForm(d, prev) {
   return Object.assign({}, prev || {}, {
     company: v('company'), title: v('title'), dept: v('dept'), place: v('place'), type: v('type'),
     pay: v('pay'), deadline: v('deadline'), text: String(d.text || '').trim(), link: v('link'),
+    logo: v('logo'), logoKind: v('logo') ? v('logoKind') : '',
   });
 }
 function addJob() {
   const t = new Date(), date = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   openEditModal({
     title: '디자인회사 채용정보 추가', fields: JOB_FIELDS,
-    defaults: { company: '', title: '', dept: '', place: '', type: '', pay: '', deadline: '', text: '', link: '' },
+    defaults: { company: '', title: '', dept: '', place: '', type: '', pay: '', deadline: '', text: '', link: '', logo: '', logoKind: '' },
     onSave: d => {
       if (!String(d.company || '').trim() || !String(d.title || '').trim()) { showToast('회사명과 모집 분야를 입력해 주세요', 'error'); return; }
       JOBS_DATA.push(Object.assign(_jobFromForm(d), { date }));
