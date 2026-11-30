@@ -1228,6 +1228,30 @@
   .jobs-sub { font-size: var(--t-sm); color: var(--c-text-2); margin: -6px 0 18px; }
   #page-jobs .page__inner { width: 100%; }
   .jobs-sec + .jobs-sec { margin-top: 34px; }
+  /* 채용정보 게시판(11/30): 한 줄 제목·등록일 + 한 줄 미리보기, 누르면 펼침 */
+  .jb-list { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--c-border); border-radius: 14px; overflow: hidden; }
+  .jb-item + .jb-item { border-top: 1px solid var(--c-border); }
+  .jb-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 13px 16px; text-align: left; background: none; border: 0; cursor: pointer; font: inherit; color: inherit; }
+  .jb-row:hover, .jb-item.is-open .jb-row { background: var(--c-bg-2); }
+  .jb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .jb-title { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jb-sub { font-size: 13px; line-height: 1.45; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jb-new { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: 4px; background: var(--js, #2563EB); color: #fff; font-size: 10.5px; font-weight: 800; vertical-align: 2px; }
+  .jb-side { flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
+  .jb-date { font-size: 12.5px; color: var(--c-text-3); font-variant-numeric: tabular-nums; }
+  .jb-chev { width: 8px; height: 8px; border-right: 2px solid #94a3b8; border-bottom: 2px solid #94a3b8; transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
+  .jb-item.is-open .jb-chev { transform: rotate(-135deg) translateY(-1px); }
+  .jb-item.is-closed .jb-title, .jb-item.is-closed .jb-sub { opacity: .5; }
+  .jb-body { padding: 4px 18px 18px; display: flex; flex-direction: column; gap: 12px; background: var(--c-bg-2); }
+  .jb-body[hidden] { display: none; }
+  .jb-text { font-size: 14px; line-height: 1.75; color: var(--c-text-2); word-break: keep-all; overflow-wrap: anywhere; }
+  .jb-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  @media (max-width: 680px) {
+    .jb-row { align-items: flex-start; padding: 12px 12px; gap: 10px; }
+    .jb-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .jb-side { flex-direction: column; align-items: flex-end; gap: 6px; }
+    .jb-body { padding: 4px 12px 14px; }
+  }
   .jobs-sec__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding-left: 12px; border-left: 4px solid var(--js); }
   .jobs-sec__title { font-size: 1.1rem; font-weight: 800; letter-spacing: -.02em; color: var(--js); }
   .jobs-sec__sub { font-size: var(--t-xs); color: var(--c-text-3); }
@@ -6838,56 +6862,84 @@ function renderJobsPage() {
   const keg = kegVisible();
   updateIndicator(currentPage);
 
-  const cards = list.map(({ j, i, dl }) => {
+  // 11/30 게시판 형태: 한 줄에 제목·등록일, 아래 한 줄 미리보기(최대 2~3줄). 누르면 그 자리에서 본문 펼침
+  const NL = String.fromCharCode(10);
+  const md = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[2]}.${m[3]}` : ''; };
+  const isNew = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return false; const t = new Date(); t.setHours(0, 0, 0, 0); return (t - new Date(+m[1], +m[2] - 1, +m[3])) / 86400000 <= 3; };
+  // 제목 앞의 '[컴퓨터 천안점 채용정보안내]' 같은 반복 머리말은 떼고, ' / '는 ' · '로
+  const cleanTitle = t => String(t || '').replace(/^\s*\[[^\]]*채용\s*정보[^\]]*\]\s*/, '').split(/\s+\/\s+/).map(x => x.trim()).filter(Boolean).join(' · ') || String(t || '');
+  const kegParts = p => {
+    // 확장 1.1.3부터는 글자(text)·이미지 주소(imgs)만 옴. 그룹웨어 본문이 태그를 글자로 저장한 경우(<p style=…>)는 한 번 더 걷어냄
+    const raw = p.text != null ? String(p.text) : null;
+    const tagText = raw != null && /<\/?(p|span|div|strong|b|br|table|tr|td|font|ul|li)\b[^>]*>/i.test(raw);
+    const extraImgs = (Array.isArray(p.imgs) ? p.imgs : []).filter(u => /^https:\/\//.test(String(u)));
+    if (raw != null && !tagText) return { text: raw, imgs: extraImgs.slice(0, 6) };
+    const parts = kegPostParts(tagText ? raw.replace(/&singlequte;/g, "'") : p.html);
+    return { text: parts.text, imgs: [...new Set(extraImgs.concat(parts.imgs))].slice(0, 6) };
+  };
+  // 미리보기: 본문에서 제목과 겹치지 않는 앞쪽 줄 몇 개를 ' · '로 이어 한 줄로
+  // (제목과 거의 같은 줄, '1. 회사 소개' 같은 짧은 소제목, 구분선은 건너뜀)
+  const norm = s => String(s).replace(/[^0-9A-Za-z가-힣]/g, '');
+  const preview = (text, title) => {
+    const nt = norm(title);
+    return text.split(NL).map(x => x.replace(/^[-·•■\s]+/, '').trim())
+      .filter(x => {
+        const nx = norm(x);
+        if (nx.length < 2 || /^-+$/.test(x)) return false;
+        if (nt.indexOf(nx) >= 0 || (nx.length > 6 && nx.indexOf(nt) >= 0)) return false;
+        if (/^(\d+|[①-⑳]|[가-하])[.)]\s*[가-힣A-Za-z ]{1,10}$/.test(x)) return false;
+        if (norm(x).length > 4 && nt.length > 4 && (nt.indexOf(nx.slice(0, 8)) >= 0)) return false;
+        return true;
+      }).slice(0, 4).join(' · ');
+  };
+  const bodyHtml = (text, imgs) => (text ? `<div class="jb-text">${esc(text).split(NL).join('<br>')}</div>` : '')
+    + (imgs.length ? `<div class="job-card__imgs">${imgs.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>`).join('')}</div>` : '');
+  const row = ({ title, sub, date, right, body, cls }) => `<li class="jb-item${cls ? ' ' + cls : ''}">
+      <button type="button" class="jb-row" aria-expanded="false" onclick="toggleJobRow(this)">
+        <span class="jb-main"><span class="jb-title">${isNew(date) ? '<b class="jb-new">N</b>' : ''}${esc(title)}</span>${sub ? `<span class="jb-sub">${esc(sub)}</span>` : ''}</span>
+        <span class="jb-side">${right || ''}<span class="jb-date">${esc(md(date))}</span><i class="jb-chev" aria-hidden="true"></i></span>
+      </button>
+      <div class="jb-body" hidden>${body}</div>
+    </li>`;
+
+  const manualRows = list.map(({ j, i, dl }) => {
     const meta = [['관련 학과', j.dept], ['근무지', j.place], ['고용 형태', j.type], ['급여', j.pay], ['마감', j.deadline || '상시']]
       .filter(([, v]) => String(v || '').trim())
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
     const link = /^https?:\/\//.test(String(j.link || '').trim()) ? esc(j.link.trim()) : '';
-    return `<article class="job-card${dl.open ? '' : ' is-closed'}">
-      <div class="job-card__top"><span class="job-card__co">${esc(j.company)}</span><span class="dday-pill ${dl.cls}">${esc(dl.label)}</span></div>
-      <h3 class="job-card__title">${esc(j.title)}</h3>
-      ${meta ? `<dl class="job-card__meta">${meta}</dl>` : ''}
-      ${String(j.text || '').trim() ? `<p class="job-card__text">${esc(j.text.trim()).replace(/\n/g, '<br>')}</p>` : ''}
-      <div class="job-card__foot">
-        ${link ? `<a class="job-card__link" href="${link}" target="_blank" rel="noopener">공고 자세히 보기 ›</a>` : '<span></span>'}
-        ${em ? `<span class="job-card__admin"><button type="button" onclick="editJob(${i})">수정</button><button type="button" onclick="deleteJob(${i})">삭제</button></span>`
-             : (j.date ? `<span class="job-card__date">등록 ${esc(j.date)}</span>` : '')}
-      </div>
-    </article>`;
-  }).join('');
-  const kegCard = p => {
-    // 확장 1.1.3부터는 글자(text)·이미지 주소(imgs)만 옴. 이전 형식(html)도 읽음
-    // 그룹웨어 본문이 태그를 글자로 바꿔 저장한 경우(<p style=…>가 글자로 옴)에는 한 번 더 걷어냄
-    const raw = p.text != null ? String(p.text) : null;
-    const tagText = raw != null && /<\/?(p|span|div|strong|b|br|table|tr|td|font|ul|li)\b[^>]*>/i.test(raw);
-    const extraImgs = (Array.isArray(p.imgs) ? p.imgs : []).filter(u => /^https:\/\//.test(String(u)));
-    let text, imgs;
-    if (raw != null && !tagText) { text = raw; imgs = extraImgs.slice(0, 6); }
-    else { const parts = kegPostParts(tagText ? raw.replace(/&singlequte;/g, "'") : p.html); text = parts.text; imgs = [...new Set(extraImgs.concat(parts.imgs))].slice(0, 6); }
-    const m = String(p.date).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    const long = text.length > 260 || text.split(String.fromCharCode(10)).length > 8;
-    return `<article class="job-card job-card--keg">
-      <div class="job-card__top"><span class="job-card__co">${m ? `${+m[2]}월 ${+m[3]}일 등록` : ''}</span></div>
-      <h3 class="job-card__title">${esc(p.title)}</h3>
-      ${text ? `<div class="job-card__body${long ? ' is-clamped' : ''}">${esc(text).split(String.fromCharCode(10)).join('<br>')}</div>
-        ${long ? `<button type="button" class="job-card__more" onclick="this.previousElementSibling.classList.toggle('is-clamped');this.textContent=this.previousElementSibling.classList.contains('is-clamped')?'더보기':'접기'">더보기</button>` : ''}` : ''}
-      ${imgs.length ? `<div class="job-card__imgs">${imgs.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>`).join('')}</div>` : ''}
-    </article>`;
+    const body = (meta ? `<dl class="job-card__meta">${meta}</dl>` : '')
+      + (String(j.text || '').trim() ? `<div class="jb-text">${esc(j.text.trim()).split(NL).join('<br>')}</div>` : '')
+      + ((link || em) ? `<div class="jb-foot">${link ? `<a class="job-card__link" href="${link}" target="_blank" rel="noopener">공고 자세히 보기 ›</a>` : '<span></span>'}`
+        + (em ? `<span class="job-card__admin"><button type="button" onclick="editJob(${i})">수정</button><button type="button" onclick="deleteJob(${i})">삭제</button></span>` : '') + `</div>` : '');
+    const sub = [j.dept, j.place, j.type, j.pay].filter(v => String(v || '').trim()).join(' · ');
+    return row({ title: [j.company, j.title].filter(Boolean).join(' · '), sub, date: j.date, right: `<span class="dday-pill ${dl.cls}">${esc(dl.label)}</span>`, body, cls: dl.open ? '' : 'is-closed' });
+  });
+  const kegRow = p => {
+    const { text, imgs } = kegParts(p), title = cleanTitle(p.title);
+    return row({ title, sub: preview(text, title), date: p.date, body: bodyHtml(text, imgs) });
   };
-  // 위: 천안점(그룹웨어 우리 지점 글 + 직접 등록한 글) / 아래: 본사 취업팀
+  // 11/30 순서: ① 디자인회사 채용정보(관리자가 직접 등록한 글) ② 천안점 채용정보(그룹웨어 우리 지점 글) ③ 채용팀 전국 채용정보(그룹웨어 본사 채용팀 글)
   const kegBranch = keg.filter(p => p.group !== 'hq'), kegHq = keg.filter(p => p.group === 'hq');
-  const hasBranch = kegBranch.length || list.length;
-  const sec = (title, sub, inner, color) => `<section class="jobs-sec" style="--js:${color}">
-      <div class="jobs-sec__head"><h3 class="jobs-sec__title">${title}</h3><span class="jobs-sec__sub">${sub}</span></div>
-      <div class="job-grid">${inner}</div>
+  const branchRows = kegBranch.map(kegRow), hqRows = kegHq.map(kegRow);
+  const sec = (title, sub, rows, color, extra) => `<section class="jobs-sec" style="--js:${color}">
+      <div class="jobs-sec__head"><h3 class="jobs-sec__title">${title}</h3><span class="jobs-sec__sub">${sub} · ${rows.length}건</span></div>
+      ${rows.length ? `<ul class="jb-list">${rows.join('')}</ul>` : ''}${extra || ''}
     </section>`;
   el.innerHTML = `
     <p class="page-label">채용정보</p>
-    <p class="jobs-sub">학원으로 들어온 채용 정보입니다.</p>
-    ${hasBranch || em ? sec('천안점 채용정보', '천안점으로 들어온 채용 공고', kegBranch.map(kegCard).join('') + cards
-      + (em ? `<button class="admin-add-block" onclick="addJob()" style="min-height:160px">+ 채용정보 추가</button>` : ''), '#2563EB') : ''}
-    ${kegHq.length ? sec('본사 취업팀 채용정보', '본사 취업팀이 모은 채용 공고', kegHq.map(kegCard).join(''), '#0D9488') : ''}
-    ${!em && !hasBranch && !kegHq.length ? '<p class="jobs-empty">지금 모집 중인 채용정보가 없어요.</p>' : ''}`;
+    <p class="jobs-sub">학원으로 들어온 채용 정보입니다. 제목을 누르면 내용이 펼쳐져요.</p>
+    ${manualRows.length || em ? sec('디자인회사 채용정보', '디자인 분야 회사 채용 공고', manualRows, '#7C3AED',
+      em ? `<button class="admin-add-block" onclick="addJob()" style="min-height:64px;margin-top:10px;width:100%">+ 디자인회사 채용정보 추가</button>` : '') : ''}
+    ${branchRows.length ? sec('천안점 채용정보', '천안점으로 들어온 채용 공고', branchRows, '#2563EB') : ''}
+    ${hqRows.length ? sec('채용팀 전국 채용정보', '본사 채용팀이 모은 전국 채용 공고', hqRows, '#0D9488') : ''}
+    ${!em && !manualRows.length && !branchRows.length && !hqRows.length ? '<p class="jobs-empty">지금 모집 중인 채용정보가 없어요.</p>' : ''}`;
+}
+// 게시판 한 줄 펼치기·접기
+function toggleJobRow(btn) {
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  btn.setAttribute('aria-expanded', String(open));
+  btn.parentNode.classList.toggle('is-open', open);
+  btn.nextElementSibling.hidden = !open;
 }
 function _jobFromForm(d, prev) {
   const v = k => String(d[k] || '').trim();
@@ -6899,7 +6951,7 @@ function _jobFromForm(d, prev) {
 function addJob() {
   const t = new Date(), date = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   openEditModal({
-    title: '채용정보 추가', fields: JOB_FIELDS,
+    title: '디자인회사 채용정보 추가', fields: JOB_FIELDS,
     defaults: { company: '', title: '', dept: '', place: '', type: '', pay: '', deadline: '', text: '', link: '' },
     onSave: d => {
       if (!String(d.company || '').trim() || !String(d.title || '').trim()) { showToast('회사명과 모집 분야를 입력해 주세요', 'error'); return; }
@@ -6911,7 +6963,7 @@ function addJob() {
 function editJob(i) {
   const j = JOBS_DATA[i]; if (!j) return;
   openEditModal({
-    title: '채용정보 수정', fields: JOB_FIELDS, defaults: Object.assign({}, j),
+    title: '디자인회사 채용정보 수정', fields: JOB_FIELDS, defaults: Object.assign({}, j),
     onSave: d => {
       if (!String(d.company || '').trim() || !String(d.title || '').trim()) { showToast('회사명과 모집 분야를 입력해 주세요', 'error'); return; }
       JOBS_DATA[i] = _jobFromForm(d, j);
