@@ -2,3 +2,6 @@
 Thumbs.db
 
 .vercel
+
+# 사람인 API 키(사이트 서버 환경변수로만 등록, 깃허브에 올리지 않음)
+.saramin_key.txt
