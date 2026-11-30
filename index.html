@@ -948,6 +948,11 @@
   .modal-field select:focus { border-color: #3B82F6; }
   .modal-field textarea { min-height: 88px; resize: vertical; line-height: 1.5; }
   .field-hint { font-size: 11px; color: #9CA3AF; margin-top: 4px; }
+  /* 입력칸 옆 버튼(예: 공고 링크 → 링크로 채우기) */
+  .em-inline { display: flex; gap: 8px; }
+  .em-inline input[type="text"] { flex: 1; min-width: 0; }
+  .em-inline__btn { flex-shrink: 0; padding: 0 14px; border: 0; border-radius: 8px; background: #2563EB; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .em-inline__btn:disabled { background: #93C5FD; cursor: wait; }
   .file-drop-zone {
     border: 2px dashed #D1D5DB; border-radius: 10px;
     padding: 16px 12px; text-align: center; cursor: pointer;
@@ -4211,6 +4216,7 @@ function openEditModal(cfg) {
     } else {
       const safe = String(val).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
       inp = `<input type="text" id="emf-${f.key}" value="${safe}" placeholder="${f.placeholder||''}">`;
+      if (f.action) inp = `<div class="em-inline">${inp}<button type="button" class="em-inline__btn" onclick="${f.action.fn}(this)">${f.action.label}</button></div>`;
     }
     const hint = f.hint ? `<p class="field-hint">${f.hint}</p>` : '';
     return `<div class="modal-field"><label>${f.label}</label>${inp}${hint}</div>`;
@@ -6809,6 +6815,9 @@ function deleteReview(i) {
    마감일이 지난 글은 상담 화면에서 숨김(편집 모드에서는 '마감'으로 보임). 메뉴는 글이 없어도 항상 보임
 ══════════════════════════════════════════════════ */
 const JOB_FIELDS = [
+  { key: 'link',     label: '공고 링크 (선택)', type: 'text', placeholder: 'https://www.jobkorea.co.kr/Recruit/GI_Read/...',
+    action: { label: '링크로 채우기', fn: 'fillJobFromLink' },
+    hint: '잡코리아 공고 주소를 넣고 누르면 회사명·모집 분야·마감일 등이 아래 칸에 채워져요. 저장 전에 한 번 확인해 주세요' },
   { key: 'company',  label: '회사명',          type: 'text', placeholder: '예: (주)OO디자인' },
   { key: 'title',    label: '모집 분야',        type: 'text', placeholder: '예: 웹디자이너 (신입·경력)' },
   { key: 'dept',     label: '관련 학과',        type: 'text', placeholder: '예: 웹디자인, 시각편집' },
@@ -6818,8 +6827,30 @@ const JOB_FIELDS = [
   { key: 'deadline', label: '마감일',          type: 'text', placeholder: '예: 2026-12-31 또는 상시',
     hint: '날짜를 넣으면 마감일이 지난 뒤 상담 화면에서 자동으로 숨겨져요' },
   { key: 'text',     label: '상세 내용 (선택)', type: 'textarea', rows: 5 },
-  { key: 'link',     label: '공고 링크 (선택)', type: 'text', placeholder: 'https://...' },
 ];
+// 공고 링크 한 건을 사이트 서버(/api/job-link)가 읽어서 칸을 채움. 받아 온 값이 있는 칸만 덮어씀
+async function fillJobFromLink(btn) {
+  const linkEl = document.getElementById('emf-link');
+  const url = String(linkEl && linkEl.value || '').trim();
+  if (!url) { showToast('공고 링크를 먼저 넣어 주세요', 'error'); return; }
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = '불러오는 중…';
+  try {
+    const r = await fetch('/api/job-link?url=' + encodeURIComponent(url));
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) { showToast(d.error || '공고를 불러오지 못했어요', 'error'); return; }
+    let n = 0;
+    ['link', 'company', 'title', 'dept', 'place', 'type', 'pay', 'deadline', 'text'].forEach(k => {
+      const v = String(d.job[k] || '').trim(), el = document.getElementById('emf-' + k);
+      if (v && el) { el.value = v; n++; }
+    });
+    showToast(n ? '공고 내용을 채웠어요. 확인 후 저장해 주세요' : '채울 내용을 찾지 못했어요', n ? '' : 'error');
+  } catch (e) {
+    showToast('공고를 불러오지 못했어요', 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
 function jobDeadline(j) {
   const raw = String(j.deadline || '').trim();
   const m = raw.match(/(\d{2,4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/);
