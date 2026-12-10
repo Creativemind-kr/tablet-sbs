@@ -1573,21 +1573,6 @@
   .app.is-admin #page-curriculum, .app.admin-edit #page-curriculum { padding-bottom: 80px; }
   @media (max-width: 820px) { #page-curriculum { padding: 16px 14px 14px; } }
   @media (max-width: 680px), (max-height: 520px) { #page-curriculum { padding: 10px 8px 8px; } #page-curriculum .page-label-row { margin-bottom: 8px; } .cx-host { border-radius: 10px; } }
-  /* PDF: 새 커리큘럼(학과별) 한 과정씩 */
-  .pcx { padding: 18px 2px 6px; border-top: 1px solid #e2e8f0; }
-  .pcx-h { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; color: #0f172a; }
-  .pcx-num { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--c); display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #0f172a; flex-shrink: 0; }
-  .pcx-badge { margin-left: 4px; padding: 3px 8px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 11px; font-weight: 800; }
-  .pcx-meta { margin: 6px 0 4px; font-size: 13px; color: #475569; line-height: 1.5; }
-  .pcx-sub { margin: 14px 0 4px; font-size: 15px; font-weight: 800; color: #0f172a; }
-  .pcx-mon { margin: 14px 0 4px; padding: 6px 10px; border-radius: 6px; background: #f1f5f9; font-size: 14px; font-weight: 900; color: #0f172a; }
-  .pcx-wk { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid #f1f5f9; }
-  .pcx-tag { font-size: 12px; font-weight: 900; color: var(--c); padding-top: 2px; }
-  .pcx-t { margin: 0; font-size: 15px; font-weight: 800; color: #0f172a; line-height: 1.4; }
-  .pcx-wc .pcx-t:not(:first-child) { margin-top: 9px; }
-  .pcx-d { margin: 2px 0 0; font-size: 12.5px; color: #475569; line-height: 1.5; }
-  .pcx-o { margin: 3px 0 0; font-size: 12px; font-weight: 700; color: #334155; }
-  .pcx-core { margin: 6px 0 0; padding-left: 18px; font-size: 14px; color: #334155; line-height: 1.7; }
   #page-roadmap .page__inner { max-width: none; height: 100%; display: flex; flex-direction: column; }
   #page-roadmap .page-label-row { flex-shrink: 0; flex-wrap: nowrap; margin-bottom: 16px; }
   #page-roadmap .page-label-row .page-label,
@@ -7196,7 +7181,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 /* ══════════════════════════════════════════════════
    PDF 받기 — 태블릿에 QR을 띄우고, 학생이 휴대폰으로 찍으면 그 휴대폰에서 PDF를 만들어 저장·공유
    - QR 주소: /?pdf=학과id · /?pdf=line-노선id · /?pdf=roadmap (태블릿에서 바로 저장도 가능)
-   - 커리큘럼: 그 학과 커리큘럼(주차까지 펼침) + 포트폴리오
+   - 커리큘럼 탭: 화면에서 고른 과정 하나의 커리큘럼 글(화면과 같은 모양) + 맨 아래 그 과정의 예시·참고 이미지 (/?pdf=cx-학과id.과정번호)
+   - (예전 커리큘럼 화면: 그 학과 커리큘럼(주차까지 펼침) + 포트폴리오)
    - 로드맵: 노선 상세를 보고 있으면 그 노선 한 장, 전체 노선도면 노선도 한 장
    - 화면을 그림으로 떠서 A4에 넣음(html2canvas + jsPDF, 누를 때만 불러옴)
    - 주차별 사진은 PDF에서 빠짐. 포트폴리오는 /_vercel/image 로 줄여 받음(vercel.json 허용 목록)
@@ -7242,27 +7228,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 화면 밖 1180×820 칸(iframe)에 그려서 그림으로 뜨기
   // → 태블릿·휴대폰 어디서 만들어도 PDF 모양이 같고, 사이트 전체를 복제하지 않아 빠름
-  const STAGE_W = 1180, STAGE_H = 820;
-  let stageP = null, stageEl = null;
-  function stage() {
-    if (stageP) return stageP;
-    stageEl = document.createElement('iframe');
-    stageEl.setAttribute('aria-hidden', 'true'); stageEl.tabIndex = -1;
-    stageEl.style.cssText = `position:fixed;left:-30000px;top:0;width:${STAGE_W}px;height:${STAGE_H}px;border:0`;
-    document.body.appendChild(stageEl);
-    const d = stageEl.contentDocument;
-    const css = [...document.querySelectorAll('head style, head link[rel="stylesheet"]')].map(n => n.outerHTML).join('');
-    d.open();
-    d.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><base href="${location.origin}/">${css}</head><body></body></html>`);
-    d.close();
-    const links = [...d.querySelectorAll('link[rel="stylesheet"]')];
-    stageP = Promise.all(links.map(l => l.sheet ? 0 : new Promise(r => { l.onload = l.onerror = r; setTimeout(r, 6000); })))
-      .then(() => d.fonts.ready).then(() => d);
-    return stageP;
+  // 커리큘럼 탭용 칸은 1400px 폭: 화면 스타일의 태블릿·휴대폰용 줄임 규칙(1300px 이하)이 걸리지 않게
+  const STAGE_W = 1180, STAGE_H = 820, CX_STAGE_W = 1400;
+  const stages = {};
+  function stage(kind = 'site') {
+    if (stages[kind]) return stages[kind].p;
+    const el = document.createElement('iframe');
+    el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
+    el.style.cssText = `position:fixed;left:-30000px;top:0;width:${kind === 'cx' ? CX_STAGE_W : STAGE_W}px;height:${STAGE_H}px;border:0`;
+    document.body.appendChild(el);
+    const fonts = [...document.querySelectorAll('head link[rel="stylesheet"]')].map(n => n.outerHTML).join('');
+    const headP = kind === 'cx'
+      ? window.CX.printStyle().then(css => `${fonts}<style>${css}</style>`)
+      : Promise.resolve([...document.querySelectorAll('head style, head link[rel="stylesheet"]')].map(n => n.outerHTML).join(''));
+    const p = headP.then(head => {
+      const d = el.contentDocument;
+      d.open();
+      d.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><base href="${location.origin}/">${head}</head><body style="margin:0"></body></html>`);
+      d.close();
+      const links = [...d.querySelectorAll('link[rel="stylesheet"]')];
+      return Promise.all(links.map(l => l.sheet ? 0 : new Promise(r => { l.onload = l.onerror = r; setTimeout(r, 6000); })))
+        .then(() => d.fonts.ready).then(() => d);
+    });
+    stages[kind] = { el, p };
+    p.catch(() => { el.remove(); delete stages[kind]; });
+    return p;
   }
-  function dropStage() { if (stageEl) stageEl.remove(); stageEl = null; stageP = null; }
-  async function host(width, cls) {
-    const d = await stage();
+  function dropStage() { Object.keys(stages).forEach(k => { stages[k].el.remove(); delete stages[k]; }); }
+  async function host(width, cls, kind) {
+    const d = await stage(kind);
     const h = d.createElement('div'); h.className = 'pdf-host' + (cls ? ' ' + cls : '');
     h.style.width = width + 'px'; d.body.appendChild(h); return h;
   }
@@ -7340,19 +7334,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     } finally { h.remove(); }
   }
 
-  // 새 커리큘럼(커리큘럼 수정 페이지 내용): 머리말 + 과정마다 한 블록
-  async function cxCurriculum(id, add) {
-    const P = window.CX && window.CX.printBlocks(id);
-    if (!P) return;
-    const h = await host(820, 'pdf-curr');
-    const blocks = P.blocks.map(html => { const b = h.ownerDocument.createElement('div'); b.innerHTML = html; h.appendChild(b); return b; });
+  // 커리큘럼 탭: 고른 과정 하나를 화면 '커리큘럼 글' 칸과 같은 모양으로(주차 하나씩 끊어 붙여 쪽 중간에서 글이 잘리지 않게)
+  const CX_W = 800;
+  const cxVars = P => `--c:${P.color};--ci:${P.ink};--tint:${P.color}16`;
+  async function cxCourse(P, add) {
+    const h = await host(CX_W, '', 'cx'), d = h.ownerDocument;
+    const els = P.blocks.map(b => {
+      const e = d.createElement('div'); e.className = 'cxp' + (b.cls ? ' ' + b.cls : '');
+      e.style.cssText = cxVars(P); e.innerHTML = b.html; h.appendChild(e); return e;
+    });
     fixColors(h);
-    await imgsReady(h);
     try {
       await fontsFor(h);
-      for (const b of blocks) add.flow(await shot(b, 1.7));
+      for (let i = 0; i < els.length; i++) add.flow(await shot(els[i], 1.7), P.blocks[i].gap);
     } finally { h.remove(); }
   }
+  // 맨 아래: 그 과정의 예시 이미지(참고 사진이면 출처 글자도 같이). 6장 넘으면 3열
+  async function cxImages(P, add, tick) {
+    if (!P.imgs.length) return 0;
+    const cols = P.imgs.length > 6 ? 3 : 2, k = cols === 3 ? 1.45 : 1;
+    const opt = P.imgs.some(x => x.cap) ? { cap: Math.round(40 * k), font: Math.round(24 * k) } : {};
+    const ok = await loadImages(P.imgs, tick, opt);
+    if (ok.length) {
+      const h = await host(CX_W, '', 'cx');
+      h.innerHTML = `<div class="cxp p-imgs" style="${cxVars(P)}"><h3 class="i-h">${rmEsc(P.imgHead)}</h3>${P.imgSub ? `<p class="i-sub">${rmEsc(P.imgSub)}</p>` : ''}</div>`;
+      try {
+        await fontsFor(h);
+        const cv = await shot(h.firstChild, 1.7);
+        add.keep(cv, add.rowHeight(ok.slice(0, cols), cols, CX_INSET));   // 제목만 쪽 끝에 남지 않게 첫 줄 사진과 같이
+        add.flow(cv, 2);
+      } finally { h.remove(); }
+      add.grid(ok, cols, CX_INSET);
+    }
+    return P.imgs.length - ok.length;
+  }
+  const CX_INSET = 28 * (210 - 24) / CX_W;   // 글 칸 좌우 여백(28px)을 mm로 → 사진 줄을 글과 맞춤
 
   // 포트폴리오: 원본(학과당 최대 70MB) 대신 서버에서 줄인 사진을 받아 A4에 2열로
   const pfUrl = u => `/_vercel/image?url=${encodeURIComponent(u)}&w=960&q=72`;
@@ -7367,40 +7383,55 @@ document.addEventListener('DOMContentLoaded', async () => {
       return { src: raw.startsWith('https://firebasestorage.googleapis.com/') ? pfUrl(raw) : raw };
     }).filter(Boolean);
   }
-  async function pfImage(it) {
+  async function pfImage(it, opt = {}) {
     const img = new Image();
+    if (!sameOriginUrl(it.src)) img.crossOrigin = 'anonymous';   // 참고 사진(Unsplash)·드라이브 사진: 허용된 곳만 그림으로 쓸 수 있음
     await new Promise((ok, no) => {
       const t = setTimeout(no, 25000);
       img.onload = () => { clearTimeout(t); ok(); };
       img.onerror = () => { clearTimeout(t); no(); };
       img.src = it.src;
     });
-    // 작품이 잘리지 않게 4:3 칸 안에 전체가 보이도록
-    const W = 800, H = 600, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    // 작품이 잘리지 않게 4:3 칸 안에 전체가 보이도록(+ 출처 글자 줄)
+    const W = 800, IH = 600, CAP = opt.cap || 0, H = IH + CAP, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
-    g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, W, H);
-    const s = Math.min(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
-    g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, W, IH);
+    const s = Math.min(W / img.naturalWidth, IH / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+    g.drawImage(img, (W - w) / 2, (IH - h) / 2, w, h);
     if (it.video) {   // 영상은 재생 표시(PDF에서 누르면 유튜브로 이동)
-      g.fillStyle = 'rgba(15,23,42,.72)'; g.beginPath(); g.arc(W / 2, H / 2, 58, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(W / 2 - 18, H / 2 - 28); g.lineTo(W / 2 + 30, H / 2); g.lineTo(W / 2 - 18, H / 2 + 28); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(15,23,42,.72)'; g.beginPath(); g.arc(W / 2, IH / 2, 58, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(W / 2 - 18, IH / 2 - 28); g.lineTo(W / 2 + 30, IH / 2); g.lineTo(W / 2 - 18, IH / 2 + 28); g.closePath(); g.fill();
     }
-    const data = cv.toDataURL('image/jpeg', 0.82);
+    if (CAP && it.cap) {
+      const font = `500 ${opt.font}px 'Pretendard Variable', Pretendard, 'Noto Sans KR', sans-serif`;
+      await document.fonts.load(font, it.cap).catch(() => {});
+      g.font = font; g.fillStyle = '#6b7280'; g.textBaseline = 'middle';
+      let t = it.cap;
+      while (t.length > 1 && g.measureText(t).width > W - 8) t = t.slice(0, -2) + '…';
+      g.fillText(t, 2, IH + CAP / 2);
+    }
+    const data = cv.toDataURL('image/jpeg', 0.82);   // 허용 안 된 다른 사이트 사진이면 여기서 막혀 그 사진만 빠짐
     cv.width = 0; cv.height = 0; img.src = '';
-    return { data, link: it.link };
+    return { data, link: it.link, w: W, h: H };
   }
-  async function portfolio(label, items, add, tick) {
-    if (!items.length) return 0;
+  const sameOriginUrl = u => { try { return new URL(u, location.href).origin === location.origin; } catch (_) { return false; } };
+  // 사진 여러 장을 4장씩 동시에 받아 그림으로(못 받은 건 빠짐)
+  async function loadImages(items, tick, opt) {
     const out = new Array(items.length);
     let next = 0;
     await Promise.all(Array.from({ length: Math.min(4, items.length) }, async () => {
       while (next < items.length) {
         const k = next++;
-        try { out[k] = await pfImage(items[k]); } catch (_) { out[k] = null; }
+        try { out[k] = await pfImage(items[k], opt); } catch (_) { out[k] = null; }
         tick();
       }
     }));
-    const ok = out.filter(Boolean);
+    return out.filter(Boolean);
+  }
+  async function portfolio(label, items, add, tick) {
+    if (!items.length) return 0;
+    const ok = await loadImages(items, tick);
     if (ok.length) {
       const h = await host(820, 'pdf-curr');
       h.innerHTML = `<div class="pdf-curr__head"><p class="pdf-curr__org">${rmEsc(ORG)}</p><p class="pdf-curr__title">${rmEsc(label || '')} 포트폴리오</p></div>`;
@@ -7430,9 +7461,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         pdf.addImage(jpg(cv), 'JPEG', (W - w) / 2, (H - hh) / 2, w, hh);
         free(cv);
       },
-      flow(cv) {
+      flow(cv, gap) {
         if (!cv.width || !cv.height) return;
-        const M = 12, CW = 210 - 2 * M, CH = 297 - 2 * M, GAP = 3;
+        const M = 12, CW = 210 - 2 * M, CH = 297 - 2 * M, GAP = gap == null ? 3 : gap;
         const k = CW / cv.width;            // 캔버스 1px → mm
         const full = cv.height * k;
         // 한 쪽에 다 들어가는 블록은 쪽 중간에서 잘리지 않게 다음 쪽으로
@@ -7452,18 +7483,29 @@ document.addEventListener('DOMContentLoaded', async () => {
         free(cv);
       },
       breakPage() { y = Infinity; },
-      // 포트폴리오: 2열 격자(영상 칸은 누르면 유튜브로)
-      grid(items) {
-        const M = 12, CW = 210 - 2 * M, CH = 297 - 2 * M, GAP = 4;
-        const w = (CW - GAP) / 2, h = w * 3 / 4;
-        items.forEach((it, i) => {
-          const col = i % 2;
-          if (col === 0 && y + h > M + CH) { page(false); y = M; }
-          const x = M + col * (w + GAP);
-          pdf.addImage(it.data, 'JPEG', x, y, w, h);
-          if (it.link) pdf.link(x, y, w, h, { url: it.link });
-          if (col === 1 || i === items.length - 1) y += h + GAP;
-        });
+      // 이 블록(cv)과 그 뒤 more mm가 이 쪽에 다 안 들어가면 미리 다음 쪽으로
+      keep(cv, more) {
+        const M = 12, CW = 210 - 2 * M, CH = 297 - 2 * M;
+        if (y !== M && y + cv.height * CW / cv.width + more > M + CH) { page(false); y = M; }
+      },
+      rowHeight(row, cols = 2, inset = 0) {
+        const w = (210 - 24 - 2 * inset - 4 * (cols - 1)) / cols;
+        return Math.max(...row.map(it => w * (it.h || 3) / (it.w || 4)));
+      },
+      // 사진 격자(기본 2열, 영상 칸은 누르면 유튜브로). inset: 좌우 안쪽 여백 mm
+      grid(items, cols = 2, inset = 0) {
+        const M = 12, CH = 297 - 2 * M, GAP = 4;
+        const w = (210 - 2 * M - 2 * inset - GAP * (cols - 1)) / cols;
+        for (let i = 0; i < items.length; i += cols) {
+          const row = items.slice(i, i + cols), rh = this.rowHeight(row, cols, inset);
+          if (y + rh > M + CH) { page(false); y = M; }
+          row.forEach((it, c) => {
+            const x = M + inset + c * (w + GAP), h = w * (it.h || 3) / (it.w || 4);
+            pdf.addImage(it.data, 'JPEG', x, y, w, h);
+            if (it.link) pdf.link(x, y, w, h, { url: it.link });
+          });
+          y += rh + GAP;
+        }
       },
       blob: () => pdf.output('blob'),
     };
@@ -7471,11 +7513,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const safe = s => String(s).replace(/[/:*?"<>|]/g, '_').trim();
   const IN_APP = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
-  // 찍은 화면만 PDF로: curr=학과 커리큘럼+포트폴리오 / line=노선 상세 한 장 / map=전체 노선도 한 장
+  // 찍은 화면만 PDF로: cx=커리큘럼 탭에서 고른 과정+이미지 / curr=(예전 화면) 학과 커리큘럼+포트폴리오 / line=노선 상세 한 장 / map=전체 노선도 한 장
   function target(kind, id) {
-    if (kind === 'cx') {
-      const l = (window.CX && window.CX.lineName(id)) || '학과';
-      return { title: `${l} 커리큘럼`, param: 'cx-' + encodeURIComponent(id), file: `${safe(l)}_커리큘럼.pdf` };
+    if (kind === 'cx') {   // id = '학과id.과정번호'
+      const n = (window.CX && window.CX.course(id) || {}).name || '과정';
+      return { title: `${n} 커리큘럼`, param: 'cx-' + encodeURIComponent(id), file: `${safe(n)}_커리큘럼.pdf` };
     }
     if (kind === 'curr') {
       const l = COURSES[id]?.label || '학과';
@@ -7505,10 +7547,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         await curriculum(id, add); step();
         missed = await portfolio(COURSES[id].label || '', pf, add, step);
       } else if (kind === 'cx') {
-        const pf = pfEntries({ portfolio: window.CX.pfItems(id) });
-        total = 1 + pf.length;
-        await cxCurriculum(id, add); step();
-        missed = await portfolio(window.CX.lineName(id), pf, add, step);
+        const P = window.CX.printCourse(id);
+        if (!P) throw new Error('과정을 찾지 못했어요. 태블릿에서 QR을 다시 띄워 주세요');
+        total = 1 + P.imgs.length;
+        await cxCourse(P, add); step();
+        missed = await cxImages(P, add, step);
       } else if (kind === 'line') {
         add.land(await detail(id)); step();
       } else {
@@ -7567,8 +7610,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const b = e.target.closest('[data-pdf]');
     if (!b) return;
     if (b.dataset.pdf === 'curr') {
-      const ln = window.CX && window.CX.line();
-      if (ln) showQr('cx', ln); else showQr('curr', currentCourse);
+      const key = window.CX && window.CX.current();
+      if (key) showQr('cx', key); else showQr('curr', currentCourse);
     }
     else if (typeof rmapOpen !== 'undefined' && rmapOpen) showQr('line', rmapOpen);
     else showQr('map');

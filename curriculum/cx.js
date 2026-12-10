@@ -2,7 +2,8 @@
    - 데이터: /curriculum/data.json (tools/build_curriculum.py 로 만듦, 사용자가 '적용' 지시할 때만 갱신)
    - 사이트 스타일과 섞이지 않게 섀도 DOM 안에 그림(스타일: /curriculum/cx.css)
    - 학과 목록 → 과정 → 커리큘럼 글 → 예시 이미지. 휴대폰·낮은 화면은 한 칸씩 넘어감
-   - PDF 모듈이 쓰는 함수: CX.load / line / lineName / printBlocks / pfItems */
+   - PDF 모듈이 쓰는 함수: CX.load / current / course / printCourse / printStyle
+     (PDF = 화면에서 고른 과정 하나의 커리큘럼 글 + 맨 아래 그 과정의 예시·참고 이미지) */
 (function () {
   const DAY = { both: '평일·주말', week: '평일', end: '주말' };
   const LEGEND = [['g', '전공 일반역'], ['a', 'AI 융합역'], ['p', 'PO·완성 종착역'], ['r', '수익화반'], ['b', '창업역']];
@@ -57,20 +58,51 @@
     weeks.forEach(x => { const m = Math.ceil(first(x.n) / 4); let g = out[out.length - 1]; if (!g || g.m !== m) { g = { m, a: [] }; out.push(g); } g.a.push(x); if (!g.t && x.month) g.t = x.month; });
     return out;
   }
-  function weeksHtml(items) {
-    const weeks = parseItems(items), isWeek = isWeekList(weeks);
-    const circle = x => {
-      if (isWeek) return `<div class="wk-n wk-n--w" aria-label="${esc(x.n)}"><b>${esc(inMonth(x))}</b><small>week</small></div>`;
-      const v = shown(x.n);
-      return `<div class="wk-n${v.length > 3 || /개월/.test(v) ? ' is-long' : ''}" aria-label="${esc(x.n)}">${esc(v)}</div>`;
-    };
-    const one = x => `<li class="wk">${circle(x)}<div class="wk-c">`
+  function weekLi(x, isWeek, cls) {
+    let circle;
+    if (isWeek) circle = `<div class="wk-n wk-n--w" aria-label="${esc(x.n)}"><b>${esc(inMonth(x))}</b><small>week</small></div>`;
+    else { const v = shown(x.n); circle = `<div class="wk-n${v.length > 3 || /개월/.test(v) ? ' is-long' : ''}" aria-label="${esc(x.n)}">${esc(v)}</div>`; }
+    return `<li class="wk${cls ? ' ' + cls : ''}">${circle}<div class="wk-c">`
       + x.b.map(y => `<div class="wk-b">${y.t ? `<p class="wk-t">${esc(y.t)}</p>` : ''}${y.d.map(d => `<p class="wk-d">${esc(d)}</p>`).join('')}${y.tool ? `<p class="wk-u">${esc(y.tool)}</p>` : ''}${y.out ? `<p class="wk-o"><b>결과물</b>${esc(y.out)}</p>` : ''}</div>`).join('')
       + `</div></li>`;
-    const list = a => `<ol class="tl">${a.map(one).join('')}</ol>`;
-    if (!isWeek) return list(weeks);
-    return months(weeks).map(g => `<section class="mon"><h3 class="mon-h"><b>${g.m}달차</b>${g.t ? `<em>${esc(g.t)}</em>` : ''}</h3>${list(g.a)}</section>`).join('');
   }
+  const monHead = g => `<h3 class="mon-h"><b>${g.m}달차</b>${g.t ? `<em>${esc(g.t)}</em>` : ''}</h3>`;
+  function weeksHtml(items) {
+    const weeks = parseItems(items), isWeek = isWeekList(weeks);
+    const list = a => `<ol class="tl">${a.map(x => weekLi(x, isWeek)).join('')}</ol>`;
+    if (!isWeek) return list(weeks);
+    return months(weeks).map(g => `<section class="mon">${monHead(g)}${list(g.a)}</section>`).join('');
+  }
+
+  /* ── 커리큘럼 글 칸 머리(학과·과정명·설명)와 이미지 목록: 화면과 PDF가 같이 씀 ── */
+  const HUB_DESC = '이 학과를 시작하기 전에 함께 듣는 공통 과정이에요.';
+  function headHtml(l, r) {
+    if (r.hub) return `<p class="d-crumb">${esc(l.name)}</p><h2 class="d-title">공통기초 순환선</h2><p class="d-desc">${HUB_DESC}</p>`;
+    const badge = r.badge || (r.t === 'p' ? 'PO·완성' : '');
+    return `<p class="d-crumb">${esc(l.name)}</p><h2 class="d-title">${esc(r.name)}${badge ? `<span class="badge badge--${esc(r.t)}">${esc(badge)}</span>` : ''}</h2>`
+      + (r.desc ? `<p class="d-desc">${esc(r.desc)}</p>` : '')
+      + (r.parts ? `<ul class="parts">${r.parts.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : '')
+      + (r.note ? `<p class="d-note">${esc(r.note)}</p>` : '')
+      + (DAY[r.day] ? `<p class="d-run"><b>${esc(DAY[r.day])}</b>${r.wk ? ` · 주말 개강 ${esc(r.wk)}` : ''}</p>` : '');
+  }
+  const coreHtml = (c, i) => `<button type="button" class="core" data-core="${i}"><span class="mark"><span class="num num--a" style="--c:#16a34a">${i + 1}</span></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')}</small></span></button>`;
+  function infoHtml(rs) {
+    const info = (rs.find(x => x.info) || {}).info;
+    return info ? `<div class="af"><p class="af-sum">${esc(info.sum)}</p><div class="af-st">${info.stages.map(s => `<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span><small>${esc(s[2])}</small></div>`).join('')}</div><p class="af-rule">${esc(info.rule)}</p></div>` : '';
+  }
+  // 오른쪽 이미지 칸: 포트폴리오·과정 예시 이미지(최대 16장) → 없으면 무료 참고 사진(Unsplash) → 학과 참고 사진
+  function imgList(l, r) {
+    if (r.hub) return { list: data.lines[0].rows.flatMap(c => c.src || []).flatMap(k => (data.records[k] ? data.records[k].imgs : [])).slice(0, 8).map(u => ({ u })), isRef: false };
+    let list = [];
+    recs(r).forEach(x => x.imgs.forEach(u => list.push({ u })));
+    if (r.pf && data.pf[r.pf]) list = data.pf[r.pf].map(u => (u.indexOf('youtube:') === 0 ? { yt: u.slice(8) } : { u })).concat(list);
+    if (list.length) return { list: list.slice(0, 16), isRef: false };
+    if (r.stock) return { list: r.stock.map(s => ({ id: s[0], by: s[1] })), isRef: true };
+    return { list: (l.ex || []).map(s => ({ f: s[0], by: s[1] })), isRef: true };
+  }
+  const unsplash = id => `https://images.unsplash.com/photo-${id}?w=960&q=75&fm=webp`;
+  const ytThumb = v => small(`https://i.ytimg.com/vi/${v}/hqdefault.jpg`);
+  const capOf = x => (x.by ? `참고 사진 · ${x.by} / Unsplash` : '');
 
   /* ── 화면 ── */
   let root = null, S = { line: null, row: 0 }, shots = [], lbAt = 0;
@@ -103,39 +135,22 @@
   function renderDetail() {
     const l = S.line, r = curRow();
     $('text').style.setProperty('--c', l.color);
-    if (r.hub) {
-      const hub = data.lines[0];
-      $('text').innerHTML = `<p class="d-crumb">${esc(l.name)}</p><h2 class="d-title">공통기초 순환선</h2><p class="d-desc">이 학과를 시작하기 전에 함께 듣는 공통 과정이에요.</p><div class="d-body">`
-        + hub.rows.map((c, i) => `<button type="button" class="core" data-core="${i}"><span class="mark"><span class="num num--a" style="--c:#16a34a">${i + 1}</span></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')}</small></span></button>`).join('') + `</div>`;
-      renderImgs(hub.rows.flatMap(c => c.src || []).flatMap(k => (data.records[k] ? data.records[k].imgs : [])).slice(0, 8).map(u => ({ u })), false);
-      return;
+    let body;
+    if (r.hub) body = data.lines[0].rows.map(coreHtml).join('');
+    else {
+      const rs = recs(r), textRs = rs.filter(x => x.items.length);
+      body = textRs.length
+        ? infoHtml(rs) + textRs.map(s => (textRs.length > 1 ? `<p class="sec-h">${esc(s.title)}</p>` : '') + weeksHtml(s.items)).join('')
+        : `<p class="empty">커리큘럼을 준비하고 있어요.</p>`;
     }
-    const rs = recs(r), textRs = rs.filter(x => x.items.length), badge = r.badge || (r.t === 'p' ? 'PO·완성' : '');
-    const info = (rs.find(x => x.info) || {}).info;
-    const infoHtml = info ? `<div class="af"><p class="af-sum">${esc(info.sum)}</p><div class="af-st">${info.stages.map(s => `<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span><small>${esc(s[2])}</small></div>`).join('')}</div><p class="af-rule">${esc(info.rule)}</p></div>` : '';
-    const body = textRs.length
-      ? infoHtml + textRs.map(s => (textRs.length > 1 ? `<p class="sec-h">${esc(s.title)}</p>` : '') + weeksHtml(s.items)).join('')
-      : `<p class="empty">커리큘럼을 준비하고 있어요.</p>`;
-    $('text').innerHTML = `<p class="d-crumb">${esc(l.name)}</p><h2 class="d-title">${esc(r.name)}${badge ? `<span class="badge badge--${esc(r.t)}">${esc(badge)}</span>` : ''}</h2>`
-      + (r.desc ? `<p class="d-desc">${esc(r.desc)}</p>` : '')
-      + (r.parts ? `<ul class="parts">${r.parts.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : '')
-      + (r.note ? `<p class="d-note">${esc(r.note)}</p>` : '')
-      + (DAY[r.day] ? `<p class="d-run"><b>${esc(DAY[r.day])}</b>${r.wk ? ` · 주말 개강 ${esc(r.wk)}` : ''}</p>` : '')
-      + `<div class="d-body">${body}</div>`;
-    renderRowImgs(r);
-  }
-  function renderRowImgs(r) {
-    let list = [];
-    recs(r).forEach(x => x.imgs.forEach(u => list.push({ u })));
-    if (r.pf && data.pf[r.pf]) list = data.pf[r.pf].map(u => (u.indexOf('youtube:') === 0 ? { yt: u.slice(8) } : { u })).concat(list);
-    if (list.length) renderImgs(list.slice(0, 16), false);
-    else if (r.stock) renderImgs(r.stock.map(s => ({ id: s[0], by: s[1] })), true);
-    else renderImgs((S.line.ex || []).map(s => ({ f: s[0], by: s[1] })), true);
+    $('text').innerHTML = headHtml(l, r) + `<div class="d-body">${body}</div>`;
+    const im = imgList(l, r);
+    renderImgs(im.list, im.isRef);
   }
   function renderImgs(list, isRef) {
-    shots = list.map(x => (x.id ? `https://images.unsplash.com/photo-${x.id}?w=960&q=75&fm=webp` : x.f ? `/images/roadmap-ex/${x.f}` : x.yt ? small(`https://i.ytimg.com/vi/${x.yt}/hqdefault.jpg`) : small(x.u)));
+    shots = list.map(x => (x.id ? unsplash(x.id) : x.f ? `/images/roadmap-ex/${x.f}` : x.yt ? ytThumb(x.yt) : small(x.u)));
     const body = list.map((x, i) => {
-      const cap = x.by ? `<figcaption>참고 사진 · ${esc(x.by)} / Unsplash</figcaption>` : '';
+      const cap = x.by ? `<figcaption>${esc(capOf(x))}</figcaption>` : '';
       if (x.yt) return `<figure><a class="shot is-video" href="https://youtu.be/${encodeURIComponent(x.yt)}" target="_blank" rel="noopener" aria-label="영상 보기"><img src="${esc(shots[i])}" alt="" loading="lazy" decoding="async"></a></figure>`;
       return `<figure><button type="button" class="shot" data-shot="${i}" aria-label="이미지 크게 보기"><img src="${esc(shots[i])}" alt="" loading="lazy" decoding="async"></button>${cap}</figure>`;
     }).join('');
@@ -234,47 +249,73 @@
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.main-nav__btn[data-page="curriculum"]')) setTimeout(refresh, 0); }, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && onCurriculum()) refresh(); });
 
-  /* ── PDF용: 한 학과의 커리큘럼을 A4 세로 블록들로(사이트 스타일 .pcx-*) ── */
-  function printBlocks(lineId) {
-    const l = lineById(lineId); if (!l) return null;
-    const own = l.rows.filter(r => !r.hub);
-    const head = `<div class="pdf-curr__head"><p class="pdf-curr__org">${esc(ORG)}</p><p class="pdf-curr__title">${esc(l.name)} 커리큘럼</p>`
-      + `<p class="pdf-curr__meta">${l.rows.some(r => r.hub) ? '공통기초 → ' : ''}${own.map(r => esc(r.name)).join(' → ')}</p></div>`;
-    const blocks = [head];
-    if (l.rows.some(r => r.hub)) {
-      blocks.push(`<section class="pcx" style="--c:#16a34a"><h2 class="pcx-h"><span class="pcx-num">2</span>공통기초 순환선</h2><p class="pcx-meta">학과 과정을 시작하기 전에 함께 듣는 공통 과정</p>`
-        + `<ul class="pcx-core">${data.lines[0].rows.map(c => `<li><b>${esc(c.name)}</b>${c.desc ? ` · ${esc(c.desc)}` : ''}</li>`).join('')}</ul></section>`);
-    }
-    own.forEach((r, i) => {
-      const rs = recs(r).filter(x => x.items.length), badge = r.badge || (r.t === 'p' ? 'PO·완성' : '');
-      const meta = [r.desc, r.parts ? r.parts.join(' · ') : '', DAY[r.day] || ''].filter(Boolean).map(esc).join(' · ');
-      const weeks = rs.map(s => {
+  /* ── PDF용: 화면에서 고른 과정 하나(커리큘럼 글 칸 그대로) + 맨 아래 그 과정 이미지 ──
+     key = '학과id.과정번호'(QR 주소에 들어감). 번호가 없거나 범위를 벗어나면 그 학과 첫 과정 */
+  function pick(key) {
+    const s = String(key || ''), k = s.lastIndexOf('.');
+    const l = lineById(k > 0 ? s.slice(0, k) : s); if (!l) return null;
+    const i = k > 0 ? +s.slice(k + 1) : NaN;
+    const row = Number.isInteger(i) && l.rows[i] ? i : firstRow(l);
+    return { l, r: l.rows[row], row };
+  }
+  function course(key) {
+    const p = pick(key); if (!p) return null;
+    return { name: p.r.hub ? `${p.l.name} 공통기초` : p.r.name, line: p.l.name };
+  }
+  // 드라이브 사진: drive.google.com 주소는 중간에 넘겨 주는 단계가 다른 사이트 읽기를 막아서, 최종 주소로 바로 받음
+  const driveDirect = u => { const m = /^https:\/\/drive\.google\.com\/.*[?&]id=([\w-]+)/.exec(u); return m ? `https://lh3.googleusercontent.com/d/${m[1]}=w960` : u; };
+  // blocks: 쪽 넘김 단위(주차 하나씩, 달 머리는 그 달 첫 주와 같이). gap: 다음 블록까지 띄울 mm(0이면 세로줄이 이어짐)
+  function printCourse(key) {
+    const p = pick(key); if (!p) return null;
+    const { l, r } = p, blocks = [{ cls: 'p-head', html: `<p class="p-org">${esc(ORG)} · 커리큘럼</p>` + headHtml(l, r), gap: 2 }];
+    if (r.hub) data.lines[0].rows.forEach((c, i) => blocks.push({ html: coreHtml(c, i), gap: 0 }));
+    else {
+      const rs = recs(r), textRs = rs.filter(x => x.items.length);
+      if (!textRs.length) blocks.push({ html: `<p class="empty">커리큘럼을 준비하고 있어요.</p>`, gap: 3 });
+      const info = textRs.length ? infoHtml(rs) : '';
+      if (info) blocks.push({ html: info, gap: 2 });
+      textRs.forEach(s => {
+        let pre = textRs.length > 1 ? `<p class="sec-h">${esc(s.title)}</p>` : '';
         const ws = parseItems(s.items), isWeek = isWeekList(ws);
-        const row = x => `<div class="pcx-wk"><b class="pcx-tag">${esc(isWeek ? inMonth(x) + 'week' : x.n)}</b><div class="pcx-wc">`
-          + x.b.map(y => `${y.t ? `<p class="pcx-t">${esc(y.t)}</p>` : ''}${y.d.map(d => `<p class="pcx-d">${esc(d)}</p>`).join('')}${y.out ? `<p class="pcx-o">결과물 · ${esc(y.out)}</p>` : ''}`).join('') + `</div></div>`;
-        const body = isWeek ? months(ws).map(g => `<p class="pcx-mon">${g.m}달차${g.t ? ` · ${esc(g.t)}` : ''}</p>${g.a.map(row).join('')}`).join('') : ws.map(row).join('');
-        return (rs.length > 1 ? `<p class="pcx-sub">${esc(s.title)}</p>` : '') + body;
-      }).join('');
-      blocks.push(`<section class="pcx" style="--c:${esc(l.color)}"><h2 class="pcx-h"><span class="pcx-num">${i + 1}</span>${esc(r.name)}${badge ? `<span class="pcx-badge">${esc(badge)}</span>` : ''}</h2>`
-        + (meta ? `<p class="pcx-meta">${meta}</p>` : '') + (weeks || '<p class="pcx-d">커리큘럼을 준비하고 있어요.</p>') + `</section>`);
-    });
-    return { title: l.name, blocks };
+        (isWeek ? months(ws) : [{ a: ws }]).forEach(g => g.a.forEach((x, i) => {
+          const end = i === g.a.length - 1, cls = [i === 0 ? 'is-f' : '', end ? 'is-l' : ''].join(' ').trim();
+          blocks.push({ html: (i === 0 ? pre + (g.m ? monHead(g) : '') : '') + `<ol class="tl">${weekLi(x, isWeek, cls)}</ol>`, gap: end ? 4 : 0 });
+          pre = '';
+        }));
+      });
+    }
+    const im = imgList(l, r);
+    const imgs = im.list.map(x => x.yt
+      ? { src: ytThumb(x.yt), link: `https://youtu.be/${encodeURIComponent(x.yt)}`, video: true }
+      : { src: x.id ? unsplash(x.id) : x.f ? `/images/roadmap-ex/${x.f}` : driveDirect(small(x.u)), cap: capOf(x) });
+    return {
+      name: course(key).name, color: l.color, ink: l.ink || l.color, blocks, imgs,
+      imgHead: im.isRef ? '참고 이미지' : '예시 이미지', imgSub: im.isRef ? '수강생 작품이 아닌 무료 참고 사진이에요' : '',
+    };
   }
-  // PDF 포트폴리오: 학과 포트폴리오(수강생 작품) → 없으면 과정별 예시 이미지, 중복 없이 최대 24장
-  function pfItems(lineId) {
-    const l = lineById(lineId); if (!l) return [];
-    const seen = new Set(), out = [];
-    const add = u => { if (u && !seen.has(u)) { seen.add(u); out.push(u); } };
-    l.rows.forEach(r => { if (r.pf && data.pf[r.pf]) data.pf[r.pf].forEach(add); });
-    if (!out.length) l.rows.filter(r => !r.hub).forEach(r => recs(r).forEach(x => x.imgs.forEach(add)));
-    return out.slice(0, 24);
-  }
+  // PDF용 스타일: 화면 스타일(cx.css)을 일반 문서에서 쓰게 :host → .cxp 로 바꾸고, 인쇄용 몇 줄을 덧붙임
+  const PRINT_CSS = `
+    .cxp { height: auto; padding: 0 28px; background: #fff; }
+    .cxp.p-head { padding-top: 22px; padding-bottom: 14px; }
+    .cxp .p-org { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 2px solid #111; font-size: .8rem; font-weight: 700; color: #6b7280; }
+    .cxp .mon-h { position: static; margin-top: 6px; }
+    .cxp .sec-h { margin-top: 10px; }
+    .cxp .core::after { content: none; }
+    .cxp .wk::before { display: block; top: 0; bottom: 0; }
+    .cxp .wk.is-f::before { top: 30px; }
+    .cxp .wk.is-l::before { bottom: calc(100% - 30px); }
+    .cxp .wk.is-f.is-l::before { display: none; }
+    .cxp.p-imgs { padding-top: 18px; padding-bottom: 8px; }
+    .cxp.p-imgs .i-h { padding-top: 16px; border-top: 1px solid var(--c-border); font-size: 1.2rem; }
+    .cxp.p-imgs .i-sub { font-size: .85rem; }`;
+  let cssP = null;
+  const printStyle = () => cssP || (cssP = fetch('/curriculum/cx.css').then(r => { if (!r.ok) throw new Error('스타일'); return r.text(); })
+    .then(t => t.replace(/:host/g, '.cxp') + PRINT_CSS).catch(e => { cssP = null; throw e; }));
 
   window.CX = {
     load,
-    line: () => (S.line && root && document.getElementById('page-curriculum')?.classList.contains('is-active') ? S.line.id : null),
-    lineName: id => { const l = lineById(id); return l ? l.name : ''; },
-    printBlocks, pfItems,
+    current: () => (S.line && root && onCurriculum() ? `${S.line.id}.${S.row}` : null),
+    course, printCourse, printStyle,
   };
   if (!/[?&]pdf=/.test(location.search)) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true }); else mount();
