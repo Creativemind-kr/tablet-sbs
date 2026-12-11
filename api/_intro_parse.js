@@ -114,7 +114,8 @@ function parsePfView(html) {
 async function getText(url, ms = 12000, max = 4 * 1024 * 1024) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Accept-Language': 'ko' }, redirect: 'follow', signal: c.signal });
+    const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Accept-Language': 'ko' }, redirect: 'follow', signal: c.signal })
+      .catch(e => { throw new Error(`접속 실패(${(e.cause && (e.cause.code || e.cause.message)) || e.name || e.message})`); });
     if (!r.ok) throw new Error('응답 ' + r.status);
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length > max) throw new Error('너무 큼');

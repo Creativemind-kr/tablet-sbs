@@ -9,5 +9,6 @@
       { "protocol": "https", "hostname": "cdn.koreaedugroup.com", "pathname": "/sbsfile/gallery_img/**" }
     ]
   },
+  "regions": ["icn1"],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }
