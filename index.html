@@ -288,62 +288,106 @@
      6. PAGE 1 — 학원 소개
   ══════════════════════════════════════ */
 
-  /* 영상 배경 */
-  .intro-bg-video {
-    position: fixed;
-    inset: 0;
-    width: 100%; height: 100%;
-    object-fit: cover;
-    object-position: center;
-    pointer-events: none;
-    z-index: 1;
-    opacity: 0;
-    transition: opacity 0.8s ease;
+  /* 12/11 개편(참고: 대전점 사이트): 첫 화면 = 우리 문구 + 강사진 / 국비지원 과정(고용24) / 학원 특징 / 학과별 수강생 작품(sbsart.com) / 시설
+     예전 영상 배경(bg.mp4)은 쓰지 않음 */
+  #page-intro .page__inner { max-width: 1100px; }
+  .ih { margin: -44px -40px 0; padding: 40px 40px 0; background: linear-gradient(180deg, #edf2f9 0%, #f5f8fc 60%, #fff 100%); }
+  .ih__in { max-width: 1100px; margin: 0 auto; }
+  .ih .hero-title { margin-bottom: 18px; color: #0f172a; }
+  .ih__row { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+  .ih .hero-flow { margin-bottom: 0; }
+  .ih .flow-step { background: #fff; }
+  .ih__more { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 18px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 700; color: #1E3461; }
+  .ih__more span { font-size: 20px; line-height: 1; margin-top: -2px; }
+  /* 강사진: 두 줄로 겹쳐 선 단체 사진처럼(뒷줄·앞줄 반 칸 엇갈림), 아래는 흰색으로 흐려짐 */
+  .ih__team { position: relative; margin-top: 22px; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+  .ih__p { position: absolute; display: block; aspect-ratio: 4 / 5; padding: 0; border: 0; background: none; }
+  .ih__p img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+  .ih__p.is-back img { -webkit-mask-image: linear-gradient(#000 62%, transparent 92%); mask-image: linear-gradient(#000 62%, transparent 92%); }
+
+  /* 섹션 제목(국비·특징·작품 공통) */
+  .ix-h { font-size: 1.65rem; font-weight: 800; letter-spacing: -.02em; color: #0f172a; }
+  .ix-sub { margin-top: 8px; font-size: 1.02rem; line-height: 1.6; color: #475569; }
+  .ix-sec { margin-top: 56px; }
+  .ix-sec > .ix-sub { margin-bottom: 20px; }
+
+  /* 국비지원 과정 */
+  .gov { margin-top: 28px; padding: 28px; border-radius: 22px; background: #f2f5fa; }
+  .gov__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px 28px; flex-wrap: wrap; margin-bottom: 20px; }
+  .gov__note { margin-top: 4px; font-size: .86rem; color: #64748b; }
+  .gov__side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .gov__tel { font-size: .92rem; color: #64748b; }
+  .gov__tel span { white-space: nowrap; }
+  .gov__tel b { color: #0f172a; font-weight: 700; margin-left: 4px; }
+  .gov__tel i { display: inline-block; width: 1px; height: 12px; margin: 0 10px; background: #cbd5e1; vertical-align: -1px; }
+  .gov__all { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 10px; background: #1E3461; color: #fff; font-size: .92rem; font-weight: 700; text-decoration: none; }
+  .gov__list { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 24px) / 3); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+  .gc { scroll-snap-align: start; display: flex; flex-direction: column; min-width: 0; padding: 20px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; }
+  .gc__top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: .8rem; }
+  .gc__st { font-weight: 800; color: #15803d; }
+  .gc__st::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+  .gc.is-closed .gc__st { color: #94a3b8; }
+  .gc__tags { color: #2563eb; font-weight: 600; }
+  .gc__t { margin: 8px 0 14px; font-size: 1.06rem; font-weight: 700; line-height: 1.45; color: #0f172a; }
+  .gc__dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin-bottom: 16px; font-size: .9rem; }
+  .gc__dl dt { color: #64748b; }
+  .gc__dl dd { font-weight: 600; color: #0f172a; }
+  .gc__go { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 1px solid #c7d2fe; border-radius: 10px; color: #1d4ed8; font-size: .9rem; font-weight: 700; text-decoration: none; }
+  .gc.is-closed .gc__go { border-color: #e2e8f0; color: #475569; }
+  .gov__msg { padding: 28px 8px; font-size: .95rem; color: #64748b; }
+  .gov__at { margin-top: 12px; font-size: .78rem; color: #94a3b8; }
+
+  /* 학과별 수강생 작품 */
+  .pfs__tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; scrollbar-width: none; }
+  .pfs__tab { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; font-size: .95rem; font-weight: 600; color: #475569; }
+  .pfs__tab i { width: 9px; height: 9px; border-radius: 50%; background: var(--dc); }
+  .pfs__tab[aria-selected="true"] { border-color: var(--dc); background: color-mix(in srgb, var(--dc) 9%, #fff); color: #0f172a; font-weight: 800; }
+  .pfs__info { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; margin-bottom: 14px; padding: 14px 18px; border-left: 4px solid var(--dc); border-radius: 4px 14px 14px 4px; background: #f8fafc; }
+  .pfs__copy { font-size: 1rem; font-weight: 600; line-height: 1.55; color: #1e293b; }
+  .pfs__make { font-size: .88rem; color: #64748b; }
+  .pfs__make b { margin-right: 6px; color: #334155; }
+  .pfs__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .pfs__it { position: relative; display: block; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #eef2f6; }
+  .pfs__it img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .pfs__msg { grid-column: 1 / -1; padding: 40px 0; text-align: center; font-size: .95rem; color: #64748b; }
+  .pfs__src { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-top: 12px; font-size: .8rem; color: #94a3b8; }
+  .pfs__src a { color: #475569; font-weight: 600; }
+  #page-intro .badge-row { margin-bottom: 8px; }
+
+  /* 작품 크게 보기 */
+  .pfx { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; background: rgba(15, 23, 42, .94); }
+  .pfx[hidden] { display: none; }
+  .pfx__bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: #fff; }
+  .pfx__cap { flex: 1; min-width: 0; }
+  .pfx__t { font-size: 1rem; font-weight: 700; }
+  .pfx__m { margin-top: 2px; font-size: .82rem; color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pfx__src { flex: none; font-size: .85rem; font-weight: 600; color: #e2e8f0; }
+  .pfx__x, .pfx__nav { flex: none; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; font-size: 24px; line-height: 1; }
+  .pfx__nav { position: absolute; top: 50%; margin-top: -22px; z-index: 2; }
+  .pfx__nav--p { left: 14px; } .pfx__nav--n { right: 14px; }
+  .pfx__body { flex: 1; overflow-y: auto; padding: 0 72px 28px; overscroll-behavior: contain; }
+  .pfx__body img, .pfx__body iframe { display: block; width: 100%; max-width: 960px; margin: 0 auto 12px; border: 0; border-radius: 6px; background: #1e293b; }
+  .pfx__body iframe { aspect-ratio: 16 / 9; height: auto; }
+  .pfx__msg { padding: 12px 0 18px; text-align: center; font-size: .9rem; color: #cbd5e1; }
+
+  @media (orientation: portrait), (max-width: 820px) {
+    .ih { margin: -32px -20px 0; padding: 32px 20px 0; }
+    .gov { padding: 22px 18px; }
+    .gov__list { grid-auto-columns: calc((100% - 12px) / 2); }
+    .pfs__grid { grid-template-columns: repeat(3, 1fr); }
+    .pfx__body { padding: 0 12px 24px; }
+    .pfx__nav { display: none; }
   }
-  .intro-bg-video.is-ready { opacity: 1; }
-  .intro-bg-overlay {
-    position: fixed;
-    inset: 0;
-    background: linear-gradient(
-      to bottom,
-      rgba(0,0,0,0.52) 0%,
-      rgba(0,0,0,0.38) 50%,
-      rgba(0,0,0,0.62) 100%
-    );
-    z-index: 2;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.8s ease;
+  @media (max-width: 680px) {
+    .ih { margin: -28px -18px 0; padding: 28px 18px 0; }
+    /* 좁은 화면: 강사진은 한 줄로 옆으로 넘겨 봄 */
+    .ih__team { display: flex; gap: 0; overflow-x: auto; aspect-ratio: auto !important; -webkit-mask-image: none; mask-image: none; }
+    .ih__p { position: static; flex: none; width: 112px !important; }
+    .ih__p.is-back img { -webkit-mask-image: none; mask-image: none; }
+    .gov__side { align-items: flex-start; }
+    .gov__list { grid-auto-columns: 86%; }
+    .pfs__grid { grid-template-columns: repeat(2, 1fr); }
   }
-  .intro-bg-overlay.is-ready { opacity: 1; }
-  #page-intro .page__inner {
-    position: relative;
-    z-index: 3;
-  }
-  /* 인트로 페이지 텍스트 색상 → 흰색 계열로 */
-  #page-intro .page-label          { color: rgba(255,255,255,0.6); }
-  #page-intro .hero-title          { color: #fff; }
-  #page-intro .hero-title em::after { opacity: 0.55; }
-  #page-intro .hero-sub,
-  #page-intro .hero-flow           { color: rgba(255,255,255,0.75); }
-  #page-intro .flow-step           { color: rgba(255,255,255,0.9); background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.25); }
-  #page-intro .flow-arr            { color: rgba(255,255,255,0.5); }
-  #page-intro .feature-card__icon-wrap { background: rgba(255,255,255,0.2); }
-  #page-intro .feature-card__desc  { color: rgba(255,255,255,0.78); }
-  #page-intro .feature-card--featured .feature-card__icon-wrap { background: rgba(255,170,0,0.4); }
-  #page-intro .stat-card           { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.2); color: #fff; }
-  #page-intro .stat-num            { color: #fff; }
-  #page-intro .stat-lbl            { color: rgba(255,255,255,0.7); }
-  #page-intro .feature-grid        { --fg-bg: rgba(255,255,255,0.1); }
-  #page-intro .feature-card        { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.18); color: #fff; }
-  #page-intro .feature-card__title { color: #fff; }
-  #page-intro .feature-card__desc  { color: rgba(255,255,255,0.75); }
-  #page-intro .feature-card--featured { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.35); }
-  #page-intro .section-mini-label  { color: rgba(255,255,255,0.5); }
-  #page-intro .badge               { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.85); border-color: rgba(255,255,255,0.2); }
-  #page-intro .portfolio-preview-card { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.18); color: #fff; }
-  #page-intro .portfolio-preview-card__dept { color: #fff; }
-  #page-intro .portfolio-preview-card__list li { color: rgba(255,255,255,0.7); border-color: rgba(255,255,255,0.15); }
 
   .hero-title {
     font-size: var(--t-hero);
@@ -459,14 +503,6 @@
   }
   .section-mini-label { font-size:var(--t-xs); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--c-text-3); margin-top:32px; margin-bottom:10px; }
 
-  /* ══ PORTFOLIO PREVIEW ══ */
-  .portfolio-preview-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:8px; }
-  .portfolio-preview-card { background:#F8FAFC; border:1px solid var(--c-border); border-radius:14px; padding:14px; text-align:center; }
-  .portfolio-preview-card__emoji { font-size:1.6rem; margin-bottom:4px; }
-  .portfolio-preview-card__dept { font-size:var(--t-sm); font-weight:700; color:var(--c-text-1); margin-bottom:6px; }
-  .portfolio-preview-card__list { list-style:none; padding:0; margin:0; }
-  .portfolio-preview-card__list li { font-size:11px; color:var(--c-text-2); padding:2px 0; border-top:1px solid var(--c-border); }
-  .portfolio-preview-card__list li:first-child { border-top:none; }
 
   /* ══════════════════════════════════════
      7. SUB-NAV
@@ -1897,8 +1933,6 @@
 
     <!-- ── PAGE 1: 학원 소개 (동적 렌더링) ── -->
     <div class="page is-active" id="page-intro">
-      <video class="intro-bg-video" loop muted playsinline preload="none"></video>
-      <div class="intro-bg-overlay"></div>
       <div class="page__inner" id="intro-content"></div>
     </div>
 
@@ -4144,42 +4178,217 @@ function renderUI() {
           .join('<span class="flow-arr">›</span>')
       }</div>`;
 
+  // 첫 화면: 문구는 그대로(관리자 화면에서 고친 글씨), 아래에 강사진 / 국비지원 과정 / 학원 특징 / 학과별 수강생 작품 / 시설
   document.getElementById('intro-content').innerHTML = `
-    <p class="page-label">학원 소개</p>
-    <h1 class="hero-title">
-      ${E('ui.hero.line1', d.hero.line1)}<br>
-      <em>${E('ui.hero.emphasis', d.hero.emphasis)}</em>${E('ui.hero.line2', d.hero.line2)}
-    </h1>
-    ${heroFlow}
-    <div class="stat-row">${stats}</div>
-    <div class="feature-grid">
-      ${features}
-      ${em ? '<button class="admin-add-block" onclick="addFeature()">+ 특징 카드 추가</button>' : ''}
-    </div>
-    <p class="section-mini-label">수료 후 이런 결과물을 만들 수 있어요</p>
-    <div class="portfolio-preview-grid">
-      ${[
-        { dept: '시각편집',   emoji: '🎨', items: ['브랜드 로고', 'SNS 광고 디자인', '편집 포트폴리오'] },
-        { dept: 'CG·3D',     emoji: '🖥️', items: ['3D 캐릭터 렌더링', 'VFX 합성 영상', 'Maya 포트폴리오'] },
-        { dept: '모션그래픽', emoji: '🎬', items: ['유튜브 오프닝', '방송 타이틀 영상', '시네마틱 모션'] },
-        { dept: '인테리어',   emoji: '🏠', items: ['AutoCAD 도면', '3DS Max 인테리어', 'Revit BIM 모델'] },
-        { dept: '웹디자인',   emoji: '💻', items: ['UI/UX 앱 화면', '반응형 웹사이트', 'Figma 프로토타입'] },
-        { dept: '웹툰',       emoji: '✏️', items: ['캐릭터 시트', '연재용 에피소드', '플랫폼 투고 포트폴리오'] },
-        { dept: 'IT 개발',    emoji: '⚙️', items: ['웹 풀스택 프로젝트', 'API 연동 앱', 'DB 설계'] },
-        { dept: '자격증·OA', emoji: '📄', items: ['컴활 1급', '전산세무 2급', 'ITQ·MOS'] },
-      ].map(p => `
-        <div class="portfolio-preview-card">
-          <div class="portfolio-preview-card__emoji">${p.emoji}</div>
-          <p class="portfolio-preview-card__dept">${p.dept}</p>
-          <ul class="portfolio-preview-card__list">${p.items.map(i=>`<li>${i}</li>`).join('')}</ul>
-        </div>`).join('')}
-    </div>
+    <section class="ih"><div class="ih__in">
+      <p class="page-label">학원 소개</p>
+      <h1 class="hero-title">
+        ${E('ui.hero.line1', d.hero.line1)}<br>
+        <em>${E('ui.hero.emphasis', d.hero.emphasis)}</em>${E('ui.hero.line2', d.hero.line2)}
+      </h1>
+      <div class="ih__row">${heroFlow}<button type="button" class="ih__more" data-goto="instructors">강사진 소개 보기<span aria-hidden="true">›</span></button></div>
+      ${introTeamHtml()}
+    </div></section>
+    <section class="gov" aria-labelledby="gov-h">
+      <div class="gov__head">
+        <div>
+          <h2 class="ix-h" id="gov-h">국비지원 과정</h2>
+          <p class="ix-sub">국민내일배움카드가 있으면 정부가 교육비의 전부 또는 일부를 지원해요. 구직자와 재직자 모두 들을 수 있어요.</p>
+          <p class="gov__note">지원 여부와 본인 부담금은 과정과 대상에 따라 달라요.</p>
+        </div>
+        <div class="gov__side">
+          <p class="gov__tel"><span>학원 문의<b>041-900-9042</b></span><i></i><span>고용노동부 문의<b>1350</b></span></p>
+          <a class="gov__all" id="gov-all" href="${rmEsc(GOV_ALL_URL)}" target="_blank" rel="noopener">고용24에서 전체 과정 보기<span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div id="gov-box"></div>
+    </section>
+    <section class="ix-sec">
+      <h2 class="ix-h">학원 특징</h2>
+      <p class="ix-sub">현업 강사와 함께 기초부터 포트폴리오, 취업 준비까지 이어서 배워요.</p>
+      <div class="stat-row">${stats}</div>
+      <div class="feature-grid">
+        ${features}
+        ${em ? '<button class="admin-add-block" onclick="addFeature()">+ 특징 카드 추가</button>' : ''}
+      </div>
+    </section>
+    <section class="ix-sec" aria-labelledby="pfs-h">
+      <h2 class="ix-h" id="pfs-h">수강생 작품</h2>
+      <p class="ix-sub">학과마다 수업에서 직접 만든 작품이에요. 사진을 누르면 크게 볼 수 있어요.</p>
+      <div id="pfs-box"></div>
+    </section>
     <p class="section-mini-label">시설 &amp; 환경</p>
     <div class="badge-row">
       ${badges}
       ${em ? '<button class="admin-add-btn" onclick="addBadge()">+ 배지 추가</button>' : ''}
     </div>`;
+  renderGov();
+  renderPortfolio();
 }
+
+/* ══════════════════════════════════════════════════
+   학원 소개: 강사진 · 국비지원 과정(고용24) · 학과별 수강생 작품(sbsart.com)
+══════════════════════════════════════════════════ */
+// 강사 사진: 첫 화면용 선명한 사진(바탕화면 '강사 프로필' 원본에서 사이트와 같은 구도로 자름, images/teachers/사진번호.webp)
+// 관리자 화면에서 사진을 바꾸면 번호가 달라져 자동으로 새 사진(사이트 사진)을 씀
+const TEACHER_HI = new Set(['1784176873835', '1784176875762', '1784176876786', '1784176877286', '1784176878379', '1784176878891',
+  '1784176879403', '1784176880064', '1784176880557', '1784176881068', '1784176881575', '1784176882568', '1784176883249',
+  '1784176883928', '1784176884913', '1786062307025']);
+function teacherSrc(t) {
+  const m = /(\d{10,})/.exec(String(t.photo || ''));
+  return m && TEACHER_HI.has(m[1]) ? `/images/teachers/${m[1]}.webp` : t.photo;
+}
+// 두 줄 단체 사진: 앞줄(앞쪽 강사) 위로 뒷줄 얼굴이 보이게 반 칸 엇갈려 겹침. 크기는 칸 너비 기준 %
+function introTeamHtml() {
+  const ps = INSTRUCTORS_DATA.filter(t => t && t.photo);
+  if (!ps.length) return '<div class="ih__team" style="aspect-ratio:4"></div>';
+  const n = ps.length, frontN = Math.floor(n / 2), backN = n - frontN;
+  const cols = backN === frontN ? backN + 0.5 : backN;
+  const W = 1 / cols, pw = W * 1.16, H = pw * 1.25, total = H * 1.44;
+  const pct = v => (v * 100).toFixed(3) + '%';
+  const one = (t, left, top, z) => `<button type="button" class="ih__p${z === 1 ? ' is-back' : ''}" data-goto="instructors" style="left:${pct(left)};top:${top};width:${pct(pw)};z-index:${z}" aria-label="${rmEsc(t.name)} 강사 소개 보기">`
+    + `<img src="${rmEsc(teacherSrc(t))}" alt="" decoding="async"></button>`;
+  return `<div class="ih__team" style="aspect-ratio:${(1 / total).toFixed(4)}">`
+    + ps.slice(frontN).map((t, i) => one(t, i * W + W / 2 - pw / 2, '0', 1)).join('')
+    + ps.slice(0, frontN).map((t, j) => one(t, (j + 0.5) * W + W / 2 - pw / 2, pct(0.44 / 1.44), 2)).join('')
+    + `</div>`;
+}
+
+const introJson = (url, ms) => {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  return fetch(url, { cache: 'no-cache', signal: c.signal }).then(r => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); });
+};
+const introDate = s => String(s || '').replace(/-/g, '.');
+const introWon = n => (n == null ? '' : Number(n).toLocaleString('ko-KR') + '원');
+
+// ── 국비지원 과정: /api/hrd-courses(고용24에서 6시간마다 새로) → 안 되면 예비본 /intro/hrd-courses.json
+const GOV_ALL_URL = 'https://www.work24.go.kr/hr/a/a/1100/trnnCrsInf.do?keywordTrngNm=' + encodeURIComponent('SBS아카데미컴퓨터AIX학원') + '&area=' + encodeURIComponent('44|충남 전체') + '&action=trnnCrsInfPost.do&pageSize=50&pageRow=50&currentTab=1&programMenuIdentification=EBG020000000310';
+let GOV = { d: null, p: null, failed: false };
+function loadGov() {
+  if (GOV.p || PDF_PARAM) return;
+  GOV.p = introJson('/api/hrd-courses', 15000).catch(() => introJson('/intro/hrd-courses.json', 10000))
+    .then(d => { GOV.d = d; }).catch(() => { GOV.failed = true; }).then(renderGov);
+}
+function renderGov() {
+  const box = document.getElementById('gov-box'); if (!box) return;
+  if (!GOV.d && !GOV.failed) { box.innerHTML = '<p class="gov__msg">고용24에서 과정을 불러오는 중이에요…</p>'; loadGov(); return; }
+  const all = (GOV.d && GOV.d.all) || GOV_ALL_URL, a = document.getElementById('gov-all'); if (a) a.href = all;
+  const list = (GOV.d && GOV.d.list) || [];
+  if (!list.length) {
+    box.innerHTML = `<p class="gov__msg">${GOV.failed ? '지금은 과정 정보를 불러오지 못했어요.' : '지금 모집 중인 국비지원 과정이 없어요.'} 고용24에서 전체 과정을 보거나 학원에 문의해 주세요.</p>`;
+    return;
+  }
+  const at = GOV.d.at ? new Date(GOV.d.at) : null;
+  box.innerHTML = `<div class="gov__list">${list.map(c => `
+    <article class="gc${c.open ? '' : ' is-closed'}">
+      <p class="gc__top"><span class="gc__st">${rmEsc(c.status || (c.open ? '모집중' : '모집마감'))}</span>${c.tags && c.tags.length ? `<span class="gc__tags">${rmEsc(c.tags.join(' · '))}</span>` : ''}</p>
+      <h3 class="gc__t">${rmEsc(c.title)}</h3>
+      <dl class="gc__dl">
+        ${c.fee != null ? `<dt>훈련비</dt><dd>${introWon(c.fee)}</dd>` : ''}
+        <dt>본인 부담금</dt><dd>${c.full ? '전액 정부 지원' : c.self != null ? introWon(c.self) : '과정별 상이'}</dd>
+        ${c.start ? `<dt>교육기간</dt><dd>${introDate(c.start)} ~ ${introDate(c.end)}</dd>` : ''}
+        ${c.hours ? `<dt>교육시간</dt><dd>${rmEsc(c.hours.replace(/,\s*/, ' · ').replace(/총\s*/, '총 '))}</dd>` : ''}
+      </dl>
+      <a class="gc__go" href="${rmEsc(c.link || all)}" target="_blank" rel="noopener">고용24에서 보기<span aria-hidden="true">↗</span></a>
+    </article>`).join('')}</div>`
+    + (at && !isNaN(at) ? `<p class="gov__at">고용24 기준 · ${at.getMonth() + 1}월 ${at.getDate()}일 확인</p>` : '');
+}
+
+// ── 학과별 수강생 작품: /api/sbs-portfolio?d=학과(sbsart.com, 하루마다 새로) → 안 되면 예비본 /intro/sbs-portfolio.json
+// 학과 이름·색은 로드맵 노선, '만드는 결과물'은 예전 학원 소개 문구를 이어 씀
+const PF_TABS = [
+  { k: 'artwork', name: '아트웍·웹툰', color: '#ca8a04', copy: '드로잉 기초와 색채부터 배우고, 캐릭터 일러스트와 웹툰 원고까지 직접 그려요.', make: ['캐릭터 시트', '일러스트', '연재용 웹툰 원고'] },
+  { k: 'DTP', name: '시각편집', color: '#ef7c1c', copy: '포토샵·일러스트로 브랜드와 광고를 디자인하고, 인디자인으로 편집물까지 완성해요.', make: ['브랜드 로고', 'SNS 광고 디자인', '편집 포트폴리오'] },
+  { k: 'web', name: '웹디자인', color: '#d4003b', copy: '피그마로 앱·웹 화면을 설계하고, 실제로 열리는 반응형 웹사이트로 만들어요.', make: ['UI/UX 앱 화면', '반응형 웹사이트', 'Figma 프로토타입'] },
+  { k: '모션그래픽', name: '모션/영상', color: '#8b5cf6', copy: '프리미어로 영상을 편집하고, 애프터이펙트·시네마4D로 움직이는 그래픽을 만들어요.', make: ['유튜브 오프닝', '방송 타이틀 영상', '시네마틱 모션'] },
+  { k: 'VFX', name: '마야/CG', color: '#e6186c', copy: '마야로 3D 모델링부터 재질·조명·렌더링까지, 영상에 쓰는 CG를 만들어요.', make: ['3D 캐릭터 렌더링', 'VFX 합성 영상', 'Maya 포트폴리오'] },
+  { k: 'interior', name: '인테리어', color: '#65830d', copy: '캐드 도면에서 시작해 3D 공간 투시도와 레빗 BIM 모델까지 완성해요.', make: ['AutoCAD 도면', '3DS Max 인테리어', 'Revit BIM 모델'] },
+  { k: 'product', name: '기계/제품', color: '#0d9488', copy: '캐드로 기계 도면을 그리고, 3D 모델링과 렌더링으로 제품을 표현해요.', make: ['기계 도면', '제품 3D 모델링', '제품 렌더링'] },
+];
+const PFS = { k: PF_TABS[0].k, lists: {}, loading: {}, failed: {}, fb: null };
+const pfAll = k => 'https://sbsart.com/portfolio/portfolio.asp?selMater=' + encodeURIComponent(k);
+function loadPfList(k) {
+  if (PFS.lists[k] || PFS.loading[k] || PDF_PARAM) return;
+  PFS.loading[k] = true;
+  introJson('/api/sbs-portfolio?d=' + encodeURIComponent(k), 15000).then(d => d.list)
+    .catch(() => (PFS.fb || (PFS.fb = introJson('/intro/sbs-portfolio.json', 10000))).then(d => (d.depts || {})[k]))
+    .then(list => { if (list && list.length) PFS.lists[k] = list; else PFS.failed[k] = true; })
+    .catch(() => { PFS.failed[k] = true; PFS.fb = null; })
+    .then(() => { PFS.loading[k] = false; if (PFS.k === k) renderPortfolio(); });
+}
+function renderPortfolio() {
+  const box = document.getElementById('pfs-box'); if (!box) return;
+  const tab = PF_TABS.find(t => t.k === PFS.k) || PF_TABS[0], list = PFS.lists[tab.k];
+  if (!list && !PFS.failed[tab.k]) loadPfList(tab.k);
+  const grid = list ? list.slice(0, 12).map((x, i) => `<button type="button" class="pfs__it" data-pf="${i}" aria-label="작품 크게 보기"><img src="${rmEsc(x.img)}" alt="" loading="lazy" decoding="async"></button>`).join('')
+    : `<p class="pfs__msg">${PFS.failed[tab.k] ? '지금은 작품을 불러오지 못했어요.' : '작품을 불러오는 중이에요…'}</p>`;
+  box.innerHTML = `<div class="pfs__tabs" role="tablist" aria-label="학과">${PF_TABS.map(t =>
+      `<button type="button" class="pfs__tab" role="tab" data-pft="${rmEsc(t.k)}" style="--dc:${t.color}" aria-selected="${t === tab}"><i></i>${rmEsc(t.name)}</button>`).join('')}</div>`
+    + `<div class="pfs__info" style="--dc:${tab.color}"><p class="pfs__copy">${rmEsc(tab.copy)}</p><p class="pfs__make"><b>만드는 결과물</b>${rmEsc(tab.make.join(' · '))}</p></div>`
+    + `<div class="pfs__grid">${grid}</div>`
+    + `<p class="pfs__src"><span>SBS아카데미컴퓨터아트학원 전국 지점 수강생 작품 · 출처 sbsart.com</span><a href="${rmEsc(pfAll(tab.k))}" target="_blank" rel="noopener">sbsart.com에서 ${rmEsc(tab.name)} 작품 더 보기 ↗</a></p>`;
+}
+// 작품 크게 보기: 작품 상세(원본 이미지·영상, 지점·작품명)를 그때 받아 옴. 큰 이미지는 /_vercel/image로 줄여 받고, 안 되면 원본 주소
+let PFX = { i: 0 };
+const pfBig = u => '/_vercel/image?url=' + encodeURIComponent(u) + '&w=960&q=75';
+function pfxEl() {
+  let el = document.getElementById('pfx');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'pfx'; el.className = 'pfx'; el.hidden = true;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '작품 크게 보기');
+  el.innerHTML = `<div class="pfx__bar"><div class="pfx__cap"><p class="pfx__t" id="pfx-t"></p><p class="pfx__m" id="pfx-m"></p></div>
+      <a class="pfx__src" id="pfx-src" target="_blank" rel="noopener">sbsart.com에서 보기 ↗</a>
+      <button type="button" class="pfx__x" id="pfx-x" aria-label="닫기">×</button></div>
+    <button type="button" class="pfx__nav pfx__nav--p" id="pfx-p" aria-label="이전 작품">‹</button>
+    <button type="button" class="pfx__nav pfx__nav--n" id="pfx-n" aria-label="다음 작품">›</button>
+    <div class="pfx__body" id="pfx-body"></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', e => {
+    if (e.target.closest('#pfx-x') || e.target === el) closePfx();
+    else if (e.target.closest('#pfx-p')) openPfx(PFX.i - 1);
+    else if (e.target.closest('#pfx-n')) openPfx(PFX.i + 1);
+  });
+  document.addEventListener('keydown', e => {
+    if (el.hidden) return;
+    if (e.key === 'Escape') closePfx(); else if (e.key === 'ArrowLeft') openPfx(PFX.i - 1); else if (e.key === 'ArrowRight') openPfx(PFX.i + 1);
+  });
+  return el;
+}
+function openPfx(i) {
+  const tab = PF_TABS.find(t => t.k === PFS.k) || PF_TABS[0], list = (PFS.lists[tab.k] || []).slice(0, 12);
+  if (!list.length) return;
+  i = (i + list.length) % list.length; PFX.i = i;
+  const x = list[i], el = pfxEl(), token = PFX.token = {};
+  el.hidden = false;
+  document.getElementById('pfx-t').textContent = `${tab.name} 수강생 작품`;
+  document.getElementById('pfx-m').textContent = '';
+  document.getElementById('pfx-src').href = x.link;
+  const body = document.getElementById('pfx-body');
+  body.scrollTop = 0;
+  body.innerHTML = `<p class="pfx__msg">작품을 불러오는 중이에요…</p><img src="${rmEsc(x.img)}" alt="">`;
+  introJson(`/api/sbs-portfolio?d=${encodeURIComponent(tab.k)}&seq=${x.seq}`, 15000).then(v => {
+    if (PFX.token !== token) return;
+    const meta = [v.branch, v.course, v.work && `작품명 ${v.work}`].filter(Boolean).join(' · ');
+    document.getElementById('pfx-m').textContent = meta + (v.tools ? `  |  ${v.tools}` : '');
+    body.innerHTML = (v.videos || []).map(id => `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0" title="작품 영상" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`).join('')
+      + (v.imgs || []).map(u => `<img src="${rmEsc(pfBig(u))}" data-raw="${rmEsc(u)}" alt="" decoding="async">`).join('');
+    body.querySelectorAll('img[data-raw]').forEach(im => im.addEventListener('error', () => { if (im.src !== im.dataset.raw) im.src = im.dataset.raw; }, { once: true }));
+  }).catch(() => {
+    if (PFX.token !== token) return;
+    body.innerHTML = `<p class="pfx__msg">작품 상세를 불러오지 못했어요. 오른쪽 위 'sbsart.com에서 보기'로 볼 수 있어요.</p><img src="${rmEsc(x.img)}" alt="">`;
+  });
+}
+function closePfx() { const el = document.getElementById('pfx'); if (!el) return; el.hidden = true; PFX.token = null; document.getElementById('pfx-body').innerHTML = ''; }
+document.addEventListener('click', e => {
+  const host = e.target.closest && e.target.closest('#intro-content'); if (!host || e.target.closest('[contenteditable="true"]')) return;
+  const go = e.target.closest('[data-goto]');
+  if (go) { goToPage(go.dataset.goto); return; }
+  const t = e.target.closest('.pfs__tab');
+  if (t) { PFS.k = t.dataset.pft; renderPortfolio(); return; }
+  const it = e.target.closest('.pfs__it');
+  if (it) openPfx(+it.dataset.pf);
+});
 
 /* ══════════════════════════════════════════════════
    RENDER: SUB-NAVS
@@ -6019,21 +6228,6 @@ function goToPage(pageId) {
   if (['intro','instructors','reviews','jobs'].includes(pageId)) setCourseColor(null);
   if (pageId === 'reviews') loadGoogleReviews();
   currentPage = pageId;
-  // 영상 배경: 인트로일 때만 표시
-  _syncBgVideo(pageId);
-}
-
-function _syncBgVideo(pageId) {
-  const vid = document.querySelector('.intro-bg-video');
-  const ovl = document.querySelector('.intro-bg-overlay');
-  if (!vid || !ovl) return;
-  if (pageId === 'intro') {
-    vid.style.display = ''; ovl.style.display = '';
-    vid.play && vid.play().catch(() => {});
-  } else {
-    vid.style.display = 'none'; ovl.style.display = 'none';
-    vid.pause && vid.pause();
-  }
 }
 
 /* ══════════════════════════════════════════════════
@@ -7107,23 +7301,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderAll();
   activateCoursePanels('web');
   initAdminTrigger();
-
-  // 초기 상태: intro 페이지이므로 영상 표시
-  _syncBgVideo('intro');
-
-  // 영상 지연 로드 — 렌더 완료 후 500ms 뒤에 소스 삽입
-  setTimeout(() => {
-    const vid = document.querySelector('.intro-bg-video');
-    if (!vid || PDF_PARAM) return;
-    vid.src = 'bg.mp4';
-    vid.load();
-    vid.addEventListener('canplay', () => {
-      vid.play().catch(() => {});
-      vid.classList.add('is-ready');
-      const ovl = document.querySelector('.intro-bg-overlay');
-      if (ovl) ovl.classList.add('is-ready');
-    }, { once: true });
-  }, 500);
 
   // 백그라운드에서 Firebase 로드 — 데이터 변경 시에만 재렌더
   const snapBefore = JSON.stringify({ COURSES, UI_DATA, INSTRUCTORS_DATA, REVIEWS_DATA, JOBS_DATA, KEG_JOBS });

@@ -5,7 +5,8 @@
     "minimumCacheTTL": 2678400,
     "remotePatterns": [
       { "protocol": "https", "hostname": "firebasestorage.googleapis.com", "pathname": "/v0/b/tablet-sbs.firebasestorage.app/o/**" },
-      { "protocol": "https", "hostname": "i.ytimg.com", "pathname": "/vi/**" }
+      { "protocol": "https", "hostname": "i.ytimg.com", "pathname": "/vi/**" },
+      { "protocol": "https", "hostname": "cdn.koreaedugroup.com", "pathname": "/sbsfile/gallery_img/**" }
     ]
   },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
