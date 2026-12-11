@@ -2,6 +2,7 @@
    - 데이터: /curriculum/data.json (tools/build_curriculum.py 로 만듦, 사용자가 '적용' 지시할 때만 갱신)
    - 사이트 스타일과 섞이지 않게 섀도 DOM 안에 그림(스타일: /curriculum/cx.css)
    - 학과 목록 → 과정 → 커리큘럼 글 → 예시 이미지. 휴대폰·낮은 화면은 한 칸씩 넘어감
+   - 로드맵 '상세 커리큘럼 보기'가 쓰는 함수: CX.open(노선id)
    - PDF 모듈이 쓰는 함수: CX.load / current / course / printCourse / printStyle
      (PDF = 화면에서 고른 과정 하나의 커리큘럼 글 + 맨 아래 그 과정의 예시·참고 이미지) */
 (function () {
@@ -245,6 +246,22 @@
       $('text').scrollTop = y;
     }).catch(() => {});
   }
+  // 로드맵 '상세 커리큘럼 보기': 그 노선과 같은 id의 학과를 열고 첫 과정을 보여 줌(학과 목록도 그 학과가 보이게 굴림)
+  function open(id) {
+    if (!root) return;
+    const stale = data && Date.now() - loadedAt >= 180000;
+    (data && !stale ? Promise.resolve() : load(!!stale)).then(() => {
+      const l = lineById(id); if (!l || !$('depts')) return;
+      S.line = l; S.row = firstRow(l);
+      render(isNarrow() ? 2 : 0); $('courses').scrollTop = 0;
+      requestAnimationFrame(() => {
+        const box = $('depts'), d = box && box.querySelector('.dept[aria-current]'); if (!d) return;
+        const a = box.getBoundingClientRect(), b = d.getBoundingClientRect();
+        if (b.top < a.top || b.bottom > a.bottom) box.scrollTop += b.top - a.top - (a.height - b.height) / 2;
+        fades();
+      });
+    }).catch(() => {});
+  }
   const onCurriculum = () => document.getElementById('page-curriculum')?.classList.contains('is-active');
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.main-nav__btn[data-page="curriculum"]')) setTimeout(refresh, 0); }, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && onCurriculum()) refresh(); });
@@ -313,7 +330,7 @@
     .then(t => t.replace(/:host/g, '.cxp') + PRINT_CSS).catch(e => { cssP = null; throw e; }));
 
   window.CX = {
-    load,
+    load, open,
     current: () => (S.line && root && onCurriculum() ? `${S.line.id}.${S.row}` : null),
     course, printCourse, printStyle,
   };

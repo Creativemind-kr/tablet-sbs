@@ -4796,8 +4796,6 @@ function rmDetailHtml(id, pdf) {
         T(c.k + '_name', c.name, 'rmd__n') + (c.kw ? T(c.k + '_kw', c.kw, 'rmd__kw') : ''), T(c.k + '_desc', c.desc, 'rmd__d')));
   } else {
     color = row.color;
-    const dept = row.dept && COURSES[row.dept] ? row.dept : '';
-    if (dept) go = `<button type="button" class="rmd__go" data-dept="${dept}" aria-label="${rmEsc(COURSES[dept].label || '')} 상세 커리큘럼 보기">상세 커리큘럼 보기<span aria-hidden="true">›</span></button>`;
     head = `<div class="rmd__title">${T(row.id + '_label', row.label, 'rmd__name')}</div>`;
     // 바로 시작 노선은 공통기초 칸 없이 첫 역부터
     cols = (row.solo ? [] : [col('', '', `<span class="rmd__hub">${rmEsc(rmText('hub_num', hub.num))}</span>`,
@@ -4811,6 +4809,12 @@ function rmDetailHtml(id, pdf) {
         return col(first ? '' : seg(c, dash), top,
           soon ? dot(t === 'b' ? 'sb' : 's', r.color, r.color) : dot(t, r.color, (i === 0 && r.feed) ? r.feed : r.color), T(key + '_n', name, 'rmd__n'), T(key + '_d', desc, 'rmd__d'));
       }));
+  }
+  // 상세 커리큘럼 보기: 커리큘럼 탭에서 같은 id의 학과를 바로 엶(노선 id = 커리큘럼 학과 id, 공통기초 순환선 = 'hub')
+  if (!pdf) {
+    const nm = row ? rmText(row.id + '_label', row.label) : rmText('hub_name', hub.name);
+    const dept = row && row.dept && COURSES[row.dept] ? ` data-dept="${row.dept}"` : '';
+    go = `<button type="button" class="rmd__go" data-cx="${id}"${dept} aria-label="${rmEsc(nm)} 상세 커리큘럼 보기">상세 커리큘럼 보기<span aria-hidden="true">›</span></button>`;
   }
   const ex = row ? (RMAP_EX[row.id] || []) : [];
   const exHtml = ex.length ? `<section class="rmd__ex">${T('ex_title', '결과물 예시', 'rmd__ex-h')}<div class="rmd__ex-grid">`
@@ -7161,7 +7165,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const go = e.target.closest('.rmd__go');
     if (go) {
       goToPage('curriculum');
-      activateCoursePanels(go.dataset.dept);
+      if (go.dataset.dept) activateCoursePanels(go.dataset.dept);
+      if (window.CX && window.CX.open) window.CX.open(go.dataset.cx);
     }
   });
   wrap.addEventListener('keydown', e => {
