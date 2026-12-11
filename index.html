@@ -94,7 +94,6 @@
   #page-intro :is(input, textarea, select) { font-family: inherit; }
   /* Pretendard는 기본 자간이 좁아 Noto 기준 음수 자간을 완화 */
   #page-intro .hero-title { letter-spacing: -.015em; line-height: 1.12; word-break: keep-all; font-size: min(var(--t-hero), 4.2rem); }
-  #page-intro .stat-num   { letter-spacing: -.01em; line-height: 1.15; }
   button {
     cursor: pointer; border: none; background: none;
     font: inherit; color: inherit;
@@ -337,6 +336,19 @@
   .gov__msg { padding: 28px 8px; font-size: .95rem; color: #64748b; }
   .gov__at { margin-top: 12px; font-size: .78rem; color: #94a3b8; }
 
+  /* 학원 특징: 국비 카드와 같은 모양(연한 판 + 흰 카드). 숫자 3개는 한 판에, 특징은 번호 카드 3칸 */
+  .fx__stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; padding: 24px 8px; border-radius: 22px; background: #f2f5fa; }
+  .fx__s { padding: 2px 24px; border-left: 1px solid #d5dde8; }
+  .fx__s:first-child { border-left: 0; }
+  .fx__num { display: block; font-size: 2.3rem; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; color: #1E3461; }
+  .fx__lbl { display: block; margin-top: 4px; font-size: .95rem; color: #64748b; }
+  .fx__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .fx__c { position: relative; min-width: 0; padding: 22px 22px 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; }
+  .fx__n { display: block; font-size: .82rem; font-weight: 800; letter-spacing: .02em; color: #2563eb; font-variant-numeric: tabular-nums; }
+  .fx__t { margin: 8px 0 8px; font-size: 1.08rem; font-weight: 800; line-height: 1.4; letter-spacing: -.01em; color: #0f172a; }
+  .fx__d { font-size: .92rem; line-height: 1.65; color: #475569; }
+  .fx__grid .admin-add-block { min-height: 120px; }
+
   /* 학과별 수강생 작품 */
   .pfs__tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; scrollbar-width: none; }
   .pfs__tab { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; font-size: .95rem; font-weight: 600; color: #475569; }
@@ -374,6 +386,8 @@
     .ih { margin: -32px -20px 0; padding: 32px 20px 0; }
     .gov { padding: 22px 18px; }
     .gov__list { grid-auto-columns: calc((100% - 12px) / 2); }
+    .fx__grid { grid-template-columns: repeat(2, 1fr); }
+    .fx__c:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .pfs__grid { grid-template-columns: repeat(3, 1fr); }
     .pfx__body { padding: 0 12px 24px; }
     .pfx__nav { display: none; }
@@ -386,6 +400,12 @@
     .ih__p.is-back img { -webkit-mask-image: none; mask-image: none; }
     .gov__side { align-items: flex-start; }
     .gov__list { grid-auto-columns: 86%; }
+    .fx__stats { grid-template-columns: 1fr; padding: 6px 18px; }
+    .fx__s { display: flex; align-items: baseline; gap: 12px; padding: 14px 0; border-left: 0; border-top: 1px solid #d5dde8; }
+    .fx__s:first-child { border-top: 0; }
+    .fx__num { flex: none; font-size: 1.6rem; }
+    .fx__lbl { margin-top: 0; }
+    .fx__grid { grid-template-columns: 1fr; }
     .pfs__grid { grid-template-columns: repeat(2, 1fr); }
   }
 
@@ -418,62 +438,6 @@
     margin-bottom: 48px;
     font-weight: 400;
   }
-  .stat-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-bottom: 52px;
-  }
-  .stat-card {
-    padding: 22px 20px;
-    border: 1px solid var(--c-border);
-    border-top: 3px solid #1E3461;
-    border-radius: 14px;
-    background: var(--c-bg-2);
-  }
-  .stat-num {
-    display: block;
-    font-size: var(--t-3xl);
-    font-weight: 800;
-    letter-spacing: -.045em;
-    color: #1E3461;
-    margin-bottom: 3px;
-    line-height: 1;
-  }
-  .stat-lbl { font-size: var(--t-sm); color: var(--c-text-3); }
-  .feature-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-    margin-bottom: 32px;
-  }
-  .feature-card {
-    padding: 26px;
-    border: 1px solid var(--c-border);
-    border-radius: 18px;
-    display: flex;
-    gap: 18px;
-    align-items: flex-start;
-    transition: border-color var(--base), box-shadow var(--base);
-    position: relative;
-  }
-  .feature-card:hover {
-    border-color: var(--c-course);
-    box-shadow: 0 0 0 1px var(--c-course);
-  }
-  .feature-card__icon-wrap {
-    width: 44px; height: 44px;
-    border-radius: 12px;
-    background: var(--c-course-tint);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.25rem;
-    flex-shrink: 0;
-    transition: background var(--base);
-  }
-  .feature-card__title { font-size: var(--t-md); font-weight: 700; margin-bottom: 5px; letter-spacing: -.01em; }
-  .feature-card__desc  { font-size: var(--t-sm); color: var(--c-text-2); line-height: 1.7; }
   .badge-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .badge {
     padding: 7px 14px;
@@ -489,18 +453,6 @@
   .hero-flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:48px; }
   .flow-step { padding:5px 13px; background:var(--c-bg-2); border:1px solid var(--c-border); border-radius:99px; font-size:var(--t-sm); font-weight:500; color:var(--c-text-2); }
   .flow-arr  { color:var(--c-text-3); font-size:.85rem; }
-  .feature-card--featured {
-    grid-column: 1 / -1;
-    background: linear-gradient(135deg, #EEF2FF 0%, #F0FDF4 100%);
-    border-color: transparent;
-  }
-  .feature-card--featured .feature-card__icon-wrap {
-    width: 56px; height: 56px;
-    background: #1E3461;
-    color: #fff;
-    font-size: 1.5rem;
-    border-radius: 14px;
-  }
   .section-mini-label { font-size:var(--t-xs); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--c-text-3); margin-top:32px; margin-bottom:10px; }
 
 
@@ -907,16 +859,11 @@
   @media (max-width: 680px) {
     :root { --t-hero: 3rem; --t-3xl: 1.8rem; --t-2xl: 1.4rem; }
     .page { padding: 28px 18px 48px; }
-    .stat-row { grid-template-columns: 1fr; }
-    .stat-num { color: #1E3461; }
-    .feature-grid { grid-template-columns: 1fr; }
-    .feature-card { padding: 18px; gap: 14px; }
     .course-card__body { grid-template-columns: 1fr; }
     .header { padding: 0 16px; gap: 14px; }
   }
   @media (min-width: 1100px) {
     :root { --t-hero: 5.5rem; }
-    .feature-grid { grid-template-columns: repeat(4, 1fr); }
   }
 
   /* ══════════════════════════════════════
@@ -4143,24 +4090,19 @@ function renderUI() {
   const em = isEditMode;
 
   const stats = d.stats.map((s, i) => `
-    <div class="stat-card">
-      <span class="stat-num">${E('ui.stats.'+i+'.num',   s.num)}</span>
-      <span class="stat-lbl">${E('ui.stats.'+i+'.label', s.label)}</span>
+    <div class="fx__s">
+      <span class="fx__num">${E('ui.stats.'+i+'.num',   s.num)}</span>
+      <span class="fx__lbl">${E('ui.stats.'+i+'.label', s.label)}</span>
     </div>`).join('');
 
-  const features = d.features.map((f, i) => {
-    const hasAnyFeatured = d.features.some(x => x.featured === true);
-    const isFeatured = f.featured === true || (!hasAnyFeatured && i === d.features.length - 1);
-    return `
-    <article class="feature-card${isFeatured ? ' feature-card--featured' : ''}">
+  // 특징 카드: 번호 + 제목 + 설명(아이콘은 안 씀). 제목 앞뒤 [ ]는 화면에서만 뺌(저장된 글은 그대로)
+  const features = d.features.map((f, i) => `
+    <article class="fx__c">
       ${em ? `<button class="admin-del-float" onclick="deleteFeature(${i})" title="카드 삭제">✕</button>` : ''}
-      <div class="feature-card__icon-wrap">${E('ui.features.'+i+'.icon', f.icon)}</div>
-      <div class="feature-card__body">
-        <h3 class="feature-card__title">${E('ui.features.'+i+'.title', f.title)}</h3>
-        <p  class="feature-card__desc">${E('ui.features.'+i+'.desc',   f.desc)}</p>
-      </div>
-    </article>`;
-  }).join('');
+      <span class="fx__n">${String(i + 1).padStart(2, '0')}</span>
+      <h3 class="fx__t">${em ? E('ui.features.'+i+'.title', f.title) : String(f.title || '').replace(/^\s*\[\s*|\s*\]\s*$/g, '')}</h3>
+      <p class="fx__d">${E('ui.features.'+i+'.desc', f.desc)}</p>
+    </article>`).join('');
 
   const badges = d.badges.map((b, i) => `
     <span class="badge">
@@ -4206,8 +4148,8 @@ function renderUI() {
     <section class="ix-sec">
       <h2 class="ix-h">학원 특징</h2>
       <p class="ix-sub">현업 강사와 함께 기초부터 포트폴리오, 취업 준비까지 이어서 배워요.</p>
-      <div class="stat-row">${stats}</div>
-      <div class="feature-grid">
+      <div class="fx__stats">${stats}</div>
+      <div class="fx__grid">
         ${features}
         ${em ? '<button class="admin-add-block" onclick="addFeature()">+ 특징 카드 추가</button>' : ''}
       </div>
