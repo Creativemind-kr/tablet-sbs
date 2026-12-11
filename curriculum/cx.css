@@ -68,6 +68,17 @@
   .course small { display: block; margin-top: 1px; font-size: .74rem; font-weight: 500; color: var(--c-text-3); }
   .course.is-off { color: #9ca3af; }
   .course.is-off small { color: #b45309; }
+  /* 참고 자료(별도 과정의 안내 파일): 과정 목록 아래, 누르면 사이트 안에서 바로 열림 */
+  .ref-h { margin: 18px 8px 6px; padding-top: 14px; border-top: 1px solid var(--c-border); font-size: .76rem; font-weight: 800; color: var(--c-text-2); }
+  .ref { width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-bg); }
+  .ref:active { background: var(--c-bg-2); }
+  @media (hover: hover) { .ref:hover { border-color: var(--c); background: var(--tint); } }
+  .ref-ic { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: var(--ci); color: #fff; }
+  .ref-ic svg { width: 20px; height: 20px; }
+  .ref-c { min-width: 0; }
+  .ref-c b { display: block; font-size: .9rem; font-weight: 800; line-height: 1.35; }
+  .ref-c small { display: block; margin-top: 3px; font-size: .74rem; color: var(--c-text-3); line-height: 1.4; }
+  .ref-c em { display: inline-block; margin-top: 6px; font-style: normal; font-size: .76rem; font-weight: 700; color: var(--ci); }
   .mark { width: 32px; display: grid; place-items: center; flex-shrink: 0; }
   .num {
     width: 27px; height: 27px; border-radius: 50%; border: 2.5px solid var(--c); background: #fff; color: var(--ci);

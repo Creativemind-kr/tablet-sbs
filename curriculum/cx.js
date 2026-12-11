@@ -4,14 +4,16 @@
    - 학과 목록 → 과정 → 커리큘럼 글 → 예시 이미지. 휴대폰·낮은 화면은 한 칸씩 넘어감
    - 로드맵 '상세 커리큘럼 보기'가 쓰는 함수: CX.open(노선id)
    - PDF 모듈이 쓰는 함수: CX.load / current / course / printCourse / printStyle
-     (PDF = 화면에서 고른 과정 하나의 커리큘럼 글 + 맨 아래 그 과정의 예시·참고 이미지) */
+     (PDF = 화면에서 고른 과정 하나의 커리큘럼 글 + 맨 아래 그 과정의 예시·참고 이미지)
+   - 맨 아래 '별도 과정'(12/11): 수정 페이지에 없는 과정을 /curriculum/semi/semi.json에서 붙임(tools/build_semiconductor.py로 만듦)
+     학과에 ref(참고 자료)가 있으면 과정 목록 아래 '참고 자료' 칸 → 누르면 사이트 안 보기 창에서 그 파일이 바로 열림(내려받기 아님) */
 (function () {
   const DAY = { both: '평일·주말', week: '평일', end: '주말' };
   const LEGEND = [['g', '전공 일반역'], ['a', 'AI 융합역'], ['p', 'PO·완성 종착역'], ['r', '수익화반'], ['b', '창업역']];
-  const GROUP = { hub: '공통', main: '메인 학과', sub: '특화 학과', rev: '수익화' };
+  const GROUP = { hub: '공통', main: '메인 학과', sub: '특화 학과', rev: '수익화', extra: '별도 과정' };
   const ORG = 'SBS아카데미컴퓨터AIX학원';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const small = u => /^https:\/\/drive\.google\.com\//.test(u) ? u : '/_vercel/image?url=' + encodeURIComponent(u) + '&w=960&q=72';
+  const small = u => /^https:\/\/drive\.google\.com\/|^\//.test(u) ? u : '/_vercel/image?url=' + encodeURIComponent(u) + '&w=960&q=72';
 
   // 내용: 수정 페이지에서 고치는 대로(/api/curriculum, 서버가 3분 단위로 받아 둠) → 안 되면 예비본(/curriculum/data.json)
   let data = null, dataP = null, loadedAt = 0;
@@ -20,11 +22,28 @@
     return fetch(url, { cache: 'no-cache', signal: c.signal }).then(r => { clearTimeout(t); if (!r.ok) throw new Error(String(r.status)); return r.json(); });
   };
   const valid = d => d && Array.isArray(d.lines) && d.lines.length && d.records;
+  // 별도 과정(수정 페이지 밖에서 만든 학과): 못 받아도 나머지 커리큘럼은 그대로 보임
+  const EXTRA = ['/curriculum/semi/semi.json'];
+  let extraP = null;
+  const extras = () => extraP || (extraP = Promise.all(EXTRA.map(u => getJson(u, 9000).catch(() => null))).then(a => {
+    const ok = a.filter(x => x && x.line && x.records);
+    if (ok.length < a.length) extraP = null;   // 실패한 것은 다음에 다시 받음
+    return ok;
+  }));
+  function addExtras(d, list) {
+    list.forEach(x => {
+      if (!d.lines.some(l => l.id === x.line.id)) d.lines.push(x.line);
+      Object.keys(x.records).forEach(k => { if (!d.records[k]) d.records[k] = x.records[k]; });
+    });
+    return d;
+  }
   function load(force) {
     if (dataP && !force) return dataP;
+    const ex = extras();
     const p = getJson('/api/curriculum', 9000).then(d => { if (!valid(d)) throw new Error('형식'); return d; })
       .catch(() => (data && force ? data : getJson('/curriculum/data.json', 15000)))
-      .then(d => { if (!valid(d)) throw new Error('형식'); data = d; loadedAt = Date.now(); return d; })
+      .then(d => { if (!valid(d)) throw new Error('형식'); return ex.then(list => addExtras(d, list)); })
+      .then(d => { data = d; loadedAt = Date.now(); return d; })
       .catch(() => { if (dataP === p) dataP = null; throw new Error('커리큘럼을 불러오지 못했어요'); });
     dataP = p;
     return p;
@@ -97,7 +116,7 @@
     let list = [];
     recs(r).forEach(x => x.imgs.forEach(u => list.push({ u })));
     if (r.pf && data.pf[r.pf]) list = data.pf[r.pf].map(u => (u.indexOf('youtube:') === 0 ? { yt: u.slice(8) } : { u })).concat(list);
-    if (list.length) return { list: list.slice(0, 16), isRef: false };
+    if (list.length) return { list: list.slice(0, r.imgMax || 16), isRef: false };
     if (r.stock) return { list: r.stock.map(s => ({ id: s[0], by: s[1] })), isRef: true };
     return { list: (l.ex || []).map(s => ({ f: s[0], by: s[1] })), isRef: true };
   }
@@ -123,7 +142,7 @@
   function courseBtn(r, i, label) {
     const mark = r.hub ? '<span class="hubm">2</span>' : `<span class="num num--${esc(r.t)}">${label}</span>`;
     const name = r.hub ? '공통기초 순환선' : r.name;
-    const sub = r.hub ? `공통 과정 ${data.lines[0].rows.length}개` :[r.parts ? `${r.parts.length}단계` : '', DAY[r.day] || ''].filter(Boolean).join(' · ');
+    const sub = r.hub ? `공통 과정 ${data.lines[0].rows.length}개` : r.sub || [r.parts ? `${r.parts.length}단계` : '', DAY[r.day] || ''].filter(Boolean).join(' · ');
     return `<li><button type="button" class="course" data-i="${i}"${i === S.row ? ' aria-current="true"' : ''}>`
       + `<span class="mark">${mark}</span><span>${esc(name)}${sub ? `<small${r.day === 'end' ? ' class="is-end"' : ''}>${esc(sub)}</small>` : ''}</span></button></li>`;
   }
@@ -131,7 +150,9 @@
     const l = S.line, own = l.rows.filter(r => !r.hub);
     let k = 0;
     $('courses').innerHTML = `<div class="c-head"><h2 class="c-title">${esc(l.name)}</h2><p class="c-meta">${l.solo ? '공통기초 없이 바로 시작 · ' : ''}과정 ${own.length}개</p></div>`
-      + `<ol class="list">${l.rows.map((r, i) => courseBtn(r, i, r.hub ? '' : ++k)).join('')}</ol>`;
+      + `<ol class="list">${l.rows.map((r, i) => courseBtn(r, i, r.hub ? '' : ++k)).join('')}</ol>`
+      + (l.ref ? `<p class="ref-h">참고 자료</p><button type="button" class="ref"><span class="ref-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>`
+        + `<span class="ref-c"><b>${esc(l.ref.title)}</b>${l.ref.sub ? `<small>${esc(l.ref.sub)}</small>` : ''}<em>눌러서 열기</em></span></button>` : '');
   }
   function renderDetail() {
     const l = S.line, r = curRow();
@@ -200,6 +221,7 @@
       render(isNarrow() ? 2 : 0); $('courses').scrollTop = 0; fades();
     });
     $('courses').addEventListener('click', e => {
+      if (e.target.closest('.ref')) { if (S.line && S.line.ref) openRef(S.line.ref); return; }
       const b = e.target.closest('.course'); if (!b) return;
       S.row = +b.dataset.i; render(isNarrow() ? 3 : 0);
     });
@@ -220,6 +242,63 @@
     [$('depts'), $('courses')].forEach(el => el.addEventListener('scroll', fades, { passive: true }));
     window.addEventListener('resize', () => { if (S.line) fades(); });
   }
+  /* ── 참고 자료 보기 창: 파일을 내려받지 않고 사이트 안에서 바로 엶(닫기·새 창으로 열기) ──
+     사이트 머리·메뉴보다 위에 덮도록 body 바로 아래에 따로 만듦. 한 번 연 파일은 닫아도 남겨 둬서 다시 열면 보던 곳 그대로 */
+  let rv = null;
+  // 모양은 사이트 머리(58px 흰 막대·아래 줄)와 'PDF 받기' 버튼(남색 테두리, 둥근 10px)에 맞춤
+  const RV_CSS = `
+    :host { all: initial; }
+    .rv { position: fixed; inset: 0; z-index: 2147483000; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #fff; color: #111;
+      font-family: 'Noto Sans KR', -apple-system, sans-serif; -webkit-font-smoothing: antialiased; word-break: keep-all; }
+    .rv[hidden] { display: none; }
+    .top { height: 58px; display: flex; align-items: center; gap: 10px; padding: 0 28px; border-bottom: 1px solid #e8e8e8; background: #fff; }
+    .t { flex: 1; min-width: 0; margin: 0; font-size: .85rem; font-weight: 800; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t small { margin-left: 6px; font-size: .72rem; font-weight: 400; color: #777; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 9px 16px; border-radius: 10px; border: 1.5px solid #1E3461;
+      background: #fff; color: #1E3461; font: inherit; font-size: .85rem; font-weight: 700; white-space: nowrap; cursor: pointer; text-decoration: none;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .btn:active { background: #f7f7f5; }
+    .btn--x { background: #1E3461; color: #fff; }
+    .btn--x:active { background: #16284b; }
+    .btn:focus-visible { outline: 2px solid #1E3461; outline-offset: 2px; }
+    .body { position: relative; min-height: 0; background: #f7f7f5; }
+    .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #777; font-size: .85rem; }
+    iframe { position: relative; display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+    @media (max-width: 820px) { .top { padding: 0 16px; } }
+    @media (max-width: 680px) { .top { padding: 0 14px; } .t small, .btn--new { display: none; } }`;
+  function rvBuild() {
+    const host = document.createElement('div'); host.id = 'cx-ref'; document.body.appendChild(host);
+    const r = host.attachShadow({ mode: 'open' });
+    r.innerHTML = `<style>${RV_CSS}</style><div class="rv" id="rv" hidden role="dialog" aria-modal="true" aria-labelledby="rvT">
+      <header class="top"><p class="t" id="rvT"></p><a class="btn btn--new" id="rvNew" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M21 3l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>새 창으로 열기</a><button type="button" class="btn btn--x" id="rvX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>닫기</button></header>
+      <div class="body"><p class="wait" id="rvWait">불러오는 중…</p><iframe id="rvF" title="참고 자료"></iframe></div></div>`;
+    const g = id => r.getElementById(id);
+    rv = { box: g('rv'), t: g('rvT'), a: g('rvNew'), f: g('rvF'), wait: g('rvWait'), x: g('rvX') };
+    rv.f.addEventListener('load', () => { if (rv.f.src) rv.wait.hidden = true; });
+    rv.x.addEventListener('click', () => closeRef());
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && rv && !rv.box.hidden) closeRef(); });
+    // 태블릿 '뒤로' 버튼: 사이트를 벗어나지 않고 보기 창만 닫힘
+    window.addEventListener('popstate', () => { if (rv && !rv.box.hidden) closeRef(true); });
+  }
+  function openRef(ref) {
+    if (!rv) rvBuild();
+    const url = new URL(ref.url, location.href).href;
+    rv.t.innerHTML = `${esc(ref.title)}<small>참고 자료</small>`;
+    rv.a.href = url;
+    if (rv.f.src !== url) { rv.wait.hidden = false; rv.f.src = url; }
+    rv.box.hidden = false;
+    document.documentElement.style.overflow = 'hidden';
+    try { history.pushState({ cxRef: 1 }, ''); } catch (e) {}
+    rv.x.focus({ preventScroll: true, focusVisible: false });   // 손가락으로 연 경우 테두리 안 보이게(키보드는 Tab으로 보임)
+  }
+  function closeRef(fromBack) {
+    if (!rv || rv.box.hidden) return;
+    rv.box.hidden = true;
+    document.documentElement.style.overflow = '';
+    if (!fromBack && history.state && history.state.cxRef) history.back();
+  }
+
   function showMsg(text, retry) {
     $('cols').innerHTML = `<div class="cx-msg"><div>${esc(text)}${retry ? '<br><button type="button" id="cxRetry">다시 불러오기</button>' : ''}</div></div>`;
     if (retry) $('cxRetry').addEventListener('click', () => location.reload());
