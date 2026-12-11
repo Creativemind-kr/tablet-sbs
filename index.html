@@ -4171,16 +4171,14 @@ function renderUI() {
 /* ══════════════════════════════════════════════════
    학원 소개: 강사진 · 국비지원 과정(고용24) · 학과별 수강생 작품(sbsart.com)
 ══════════════════════════════════════════════════ */
-// 강사 사진(12/11 밝게·프로필 사진화): 바탕화면 '강사 프로필' 원본에서 밝기를 맞추고 얼굴 크기·눈높이를 같게 자름
-//   images/teachers/사진번호.webp = 첫 화면 단체 사진(투명 배경), images/teachers/p/사진번호.webp = 강사 소개 프로필(연한 배경)
-//   만드는 도구: D:/Projects/aix-teacher-profiles/tools/make_profiles.py
+// 강사 사진: 첫 화면용 선명한 사진(바탕화면 '강사 프로필' 원본에서 사이트와 같은 구도로 자름, images/teachers/사진번호.webp)
 // 관리자 화면에서 사진을 바꾸면 번호가 달라져 자동으로 새 사진(사이트 사진)을 씀
 const TEACHER_HI = new Set(['1784176873835', '1784176875762', '1784176876786', '1784176877286', '1784176878379', '1784176878891',
   '1784176879403', '1784176880064', '1784176880557', '1784176881068', '1784176881575', '1784176882568', '1784176883249',
   '1784176883928', '1784176884913', '1786062307025']);
-function teacherSrc(t, prof) {
+function teacherSrc(t) {
   const m = /(\d{10,})/.exec(String(t.photo || ''));
-  return m && TEACHER_HI.has(m[1]) ? `/images/teachers/${prof ? 'p/' : ''}${m[1]}.webp` : t.photo;
+  return m && TEACHER_HI.has(m[1]) ? `/images/teachers/${m[1]}.webp` : t.photo;
 }
 // 두 줄 단체 사진: 앞줄(앞쪽 강사) 위로 뒷줄 얼굴이 보이게 반 칸 엇갈려 겹침. 크기는 칸 너비 기준 %
 function introTeamHtml() {
@@ -5107,7 +5105,7 @@ function renderInstructorsPage() {
     const avatarClass = hasPhoto ? '' : (inst.gender === 'f' ? 'is-f' : 'is-m');
     const avatarExtra = hasPhoto ? '' : ' no-photo';
     const avatarInner = hasPhoto
-      ? `<img src="${teacherSrc(inst, true)}" alt="${inst.name}" loading="lazy">`
+      ? `<img src="${inst.photo}" alt="${inst.name}" loading="lazy">`
       : `<span>${inst.name.charAt(0)}</span><span class="inst-no-photo-label">사진없음</span>`;
     const subs = Array.isArray(inst.subjects) ? inst.subjects : (inst.subject ? inst.subject.split(/[·,]/).map(s=>s.trim()).filter(Boolean) : []);
     const subHtml = subs.length
