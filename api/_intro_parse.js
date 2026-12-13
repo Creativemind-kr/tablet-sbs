@@ -1,7 +1,8 @@
 // 학원 소개 화면에 쓰는 바깥 자료 읽기(서버 함수·예비본 만들기 도구가 같이 씀)
 // 1) 고용24 훈련과정 검색 결과 → 천안점(SBS아카데미컴퓨터AIX학원) 국비과정 목록
 // 2) sbsart.com 포트폴리오(학과별 목록, 작품 상세) → 수강생 작품
-// 두 곳 다 공개된 화면을 한 번 읽어 요점만 뽑음. 서버가 받아 둔 내용을 몇 시간~하루 동안 다시 씀(매번 읽지 않음)
+// 3) cheonan.sbsart.com 세미나 & 특강(천안점 글만) → 학원 소개 맨 아래
+// 모두 공개된 화면을 한 번 읽어 요점만 뽑음. 서버가 받아 둔 내용을 몇 시간~하루 동안 다시 씀(매번 읽지 않음)
 
 const decode = s => String(s || '')
   .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -111,6 +112,52 @@ function parsePfView(html) {
   return { imgs, videos, branch, work: f['작품명'] || '', course: f['수강과정'] || '', tools: f['제작프로그램'] || '' };
 }
 
+/* ── 세미나 & 특강(천안점, cheonan.sbsart.com, 12/14) ──
+   목록 첫 화면(최근 8건): 제목·포스터 → 글마다 상세 화면에서 올린 날짜·포스터 원본
+   일시·장소 같은 내용은 포스터 그림 안에만 있어서 글자로는 제목·올린 날짜만 씀 */
+const SEM_BASE = 'https://cheonan.sbsart.com/community/';
+const SEM_PLACE = 70;   // 천안
+const semListUrl = () => `${SEM_BASE}seminar.asp?placeSeq=${SEM_PLACE}`;
+const semViewUrl = (seq, db) => `${SEM_BASE}seminar_view.asp?seq=${seq}&hidDbType=${encodeURIComponent(db || 'NEW')}&placeSeq=${SEM_PLACE}`;
+function parseSemList(html) {
+  const s = String(html || '').replace(/<!--[\s\S]*?-->/g, '');
+  // 포스터를 누르면 따로 만든 소개 페이지로 가는 글(var seminarLandingUrl = { 92: "/landing/…" })
+  const land = {};
+  const lm = s.match(/seminarLandingUrl\s*=\s*\{([^}]*)\}/);
+  if (lm) for (const m of lm[1].matchAll(/(\d+)\s*:\s*["']([^"']+)["']/g)) land[m[1]] = m[2];
+  const out = [];
+  const re = /fnDetail\((\d+),\s*'(\w+)'\)[^>]*>\s*<div class="smImg" style="background:url\('([^']+)'\)[\s\S]*?<span>([\s\S]*?)<\/span>/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const img = abs(m[3]);
+    if (!CDN.test(img)) continue;
+    const seq = +m[1], db = m[2];
+    out.push({ seq, db, title: clean(m[4]), img, link: land[seq] ? new URL(land[seq], SEM_BASE).href : semViewUrl(seq, db) });
+  }
+  return out;
+}
+function parseSemView(html) {
+  const s = String(html || '').replace(/<!--[\s\S]*?-->/g, '');
+  const date = (s.match(/<span class="date">\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+  const i = s.indexOf('class="detail-body'), j = i < 0 ? -1 : s.indexOf('class="btn-area"', i);
+  const body = i < 0 ? '' : s.slice(i, j > i ? j : i + 20000);
+  const imgs = [...new Set([...body.matchAll(/<img[^>]+src=['"]([^'"]+)['"]/g)].map(m => abs(m[1])).filter(u => CDN.test(u)))];
+  return { date, imgs };
+}
+// 목록 + 글마다 상세(동시에 읽음). 상세를 못 읽은 글은 목록의 포스터만 씀
+async function loadSeminars() {
+  const list = parseSemList(await getText(semListUrl())).slice(0, 8);
+  if (!list.length) throw new Error('세미나 목록이 비었음');
+  const views = await Promise.allSettled(list.map(x => getText(semViewUrl(x.seq, x.db)).then(parseSemView)));
+  list.forEach((x, k) => {
+    const v = views[k].status === 'fulfilled' ? views[k].value : { date: '', imgs: [] };
+    x.date = v.date; x.imgs = v.imgs.length ? v.imgs : [x.img];
+    delete x.db;
+  });
+  list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.seq - a.seq);   // 최근 올린 순
+  return { ok: true, at: new Date().toISOString(), all: semListUrl(), list };
+}
+
 async function getText(url, ms = 12000, max = 4 * 1024 * 1024) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try {
@@ -123,4 +170,4 @@ async function getText(url, ms = 12000, max = 4 * 1024 * 1024) {
   } finally { clearTimeout(t); }
 }
 
-module.exports = { ORG, hrdSearchUrl, parseHrdList, pickHrd, PF_DEPTS, pfListUrl, pfViewUrl, parsePfList, parsePfView, getText };
+module.exports = { ORG, hrdSearchUrl, parseHrdList, pickHrd, PF_DEPTS, pfListUrl, pfViewUrl, parsePfList, parsePfView, semListUrl, parseSemList, parseSemView, loadSeminars, getText };

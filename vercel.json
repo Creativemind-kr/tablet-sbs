@@ -6,7 +6,8 @@
     "remotePatterns": [
       { "protocol": "https", "hostname": "firebasestorage.googleapis.com", "pathname": "/v0/b/tablet-sbs.firebasestorage.app/o/**" },
       { "protocol": "https", "hostname": "i.ytimg.com", "pathname": "/vi/**" },
-      { "protocol": "https", "hostname": "cdn.koreaedugroup.com", "pathname": "/sbsfile/gallery_img/**" }
+      { "protocol": "https", "hostname": "cdn.koreaedugroup.com", "pathname": "/sbsfile/gallery_img/**" },
+      { "protocol": "https", "hostname": "cdn.koreaedugroup.com", "pathname": "/sbsfile/board/Files/Seminar/**" }
     ]
   },
   "regions": ["icn1"],
