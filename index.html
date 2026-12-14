@@ -1534,6 +1534,7 @@
   .edd-name { font-weight:700; color:var(--c-text); font-size:13px; }
   .edd-round { color:var(--c-text-3); font-size:12px; white-space:nowrap; }
   .edd-date { color:var(--c-text-2); font-size:12px; }
+  .edd-phase { margin-right:6px; font-weight:800; color:var(--g); }
   .dday-pill { display:inline-block; font-size:11px; font-weight:800; padding:3px 9px; border-radius:6px; white-space:nowrap; letter-spacing:-.01em; }
   .dday-hot    { background:#FEE2E2; color:#DC2626; }
   .dday-soon   { background:#FEF3C7; color:#D97706; }
@@ -5485,28 +5486,49 @@ const EXAM_SCHEDULE = [
   },
 ];
 
+/* 시험 날짜 글자 → { start, end }: "2027-01-19~01-23", "2027-02-12~03-02", "2026-12-19"(하루) */
+function parseExamRange(str) {
+  const start = parseExamDate(str);
+  if (!start) return null;
+  let end = start;
+  const m = String(str).match(/~\s*(?:(\d{4})-)?(?:(\d{1,2})-)?(\d{1,2})\s*$/);
+  if (m) {
+    end = new Date(m[1] ? +m[1] : start.getFullYear(), m[2] ? +m[2] - 1 : start.getMonth(), +m[3]);
+    if (end < start) end.setFullYear(end.getFullYear() + 1);
+  }
+  return { start, end };
+}
+
+/* 회차별 시험을 날짜 순으로 펼침: 국가기술자격은 필기·실기 두 번, 나머지는 한 번 */
+function examEvents(sessions) {
+  const out = [];
+  sessions.forEach(s => {
+    const parts = s.wExam ? [['필기', s.wExam], ['실기', s.pExam]] : [['', s.exam || s.written]];
+    parts.forEach(([phase, text]) => {
+      const r = parseExamRange(text);
+      if (r) out.push({ s, phase, text, start: r.start, end: r.end });
+    });
+  });
+  return out.sort((a, b) => a.start - b.start);
+}
+
 function buildExamDDayTable() {
   const today = new Date(); today.setHours(0,0,0,0);
 
+  // 오늘 이후 가장 가까운 시험 하나: 시험이 끝나면 다음 시험으로 넘어감(필기 → 실기 → 다음 회차 필기)
   function getNextInfo(ex) {
-    for (const s of ex.sessions) {
-      const wd = parseExamDate(s.wExam || s.exam || s.written);
-      if (!wd) return { s, status: 'always' };          // 상시
-      const rd = parseExamDate(s.result2 || s.result);
-      if (wd >= today) {
-        const diff = Math.ceil((wd - today) / 86400000);
-        return { s, status: 'upcoming', diff };
-      }
-      if (rd && rd >= today) return { s, status: 'waiting' }; // 결과 대기
-      // 완전히 지남 → 다음 세션
-    }
-    return null;
+    const evs = examEvents(ex.sessions);
+    if (!evs.length) return ex.sessions.length ? { s: ex.sessions[0], status: 'always' } : null;   // 상시
+    const e = evs.find(v => v.end >= today);
+    if (!e) return null;                                                                            // 남은 일정 없음
+    const diff = Math.round((e.start - today) / 86400000);
+    return Object.assign({}, e, { status: diff < 0 ? 'ongoing' : 'upcoming', diff });
   }
 
   function ddayPill(info) {
     if (!info) return `<span class="dday-pill dday-done">올해 종료</span>`;
     if (info.status === 'always')  return `<span class="dday-pill dday-always">상시</span>`;
-    if (info.status === 'waiting') return `<span class="dday-pill dday-wait">결과 대기중</span>`;
+    if (info.status === 'ongoing') return `<span class="dday-pill dday-hot">시험 기간</span>`;
     const { diff } = info;
     if (diff === 0) return `<span class="dday-pill dday-today">D-Day</span>`;
     if (diff <= 7)  return `<span class="dday-pill dday-hot">D-${diff}</span>`;
@@ -5522,18 +5544,8 @@ function buildExamDDayTable() {
       const grade = ex.grade || '기능사';
       if (gradesSeen.has(grade)) continue;
       gradesSeen.add(grade);
-      // 해당 grade의 모든 시험 중 가장 이른 upcoming 정보 선택
-      const gradeExams = EXAM_SCHEDULE.filter(e => e.cat === '국가기술자격' && (e.grade || '기능사') === grade);
-      let best = null;
-      for (const ge of gradeExams) {
-        const info = getNextInfo(ge);
-        if (!best) { best = info; continue; }
-        if (!info) continue;
-        if (best.status === 'always') continue;
-        if (info.status === 'always') { best = info; continue; }
-        if (info.status === 'upcoming' && (best.status !== 'upcoming' || info.diff < best.diff)) best = info;
-      }
-      displayList.push({ name: `국가기술자격 (${grade})`, info: best, grp: 'nat' });
+      // 같은 등급(기능사·산업기사·기사)은 일정이 같아서 첫 자격증 일정으로 한 줄만 표시
+      displayList.push({ name: `국가기술자격 (${grade})`, info: getNextInfo(ex), grp: 'nat' });
     } else {
       // 날짜가 정해진 시험은 일정이 같으면 한 줄로 묶음(예: GTQ·GTQi, 전산세무·전산회계)
       const key = JSON.stringify(ex.sessions), dated = !!parseExamDate(ex.sessions[0].wExam || ex.sessions[0].exam || ex.sessions[0].written);
@@ -5555,8 +5567,7 @@ function buildExamDDayTable() {
     const s = info?.s;
     const dateStr = !info ? '-'
       : info.status === 'always' ? '연중 상시'
-      : info.status === 'waiting' ? `발표: ${s.result2 || s.result}`
-      : (s.wExam || s.exam || s.written);
+      : `${info.phase ? `<b class="edd-phase">${info.phase}</b>` : ''}${info.text}`;
     return `<tr>
       <td><span class="edd-name">${name}</span></td>
       <td class="edd-round">${s ? s.round : '-'}</td>
@@ -5602,11 +5613,11 @@ function _mergeSameSchedule(list) {
 function _buildExamCard(ex, today, soon) {
   const md = v => String(v).replace(/^\d{4}-/, '');
   const sessionRows = ex.sessions.map(s => {
-    const d = parseExamDate(s.wExam || s.exam || s.written);
     const wCell = s.wExam ? `접수 ${md(s.wReg)}<br>시험 ${md(s.wExam)}<br>발표 ${md(s.wPass)}` : s.reg || s.written;
     const pCell = s.pExam ? `접수 ${md(s.pReg)}<br>시험 ${md(s.pExam)}` : s.reg ? s.exam : s.practical;
     const rCell = s.result2 ? `1차 ${md(s.result)}<br>2차 ${md(s.result2)}` : s.result;
-    const isUp = d && d >= today && d <= soon;
+    // 필기·실기 중 하나라도 60일 안에 있거나 시험 기간이면 '예정'
+    const isUp = examEvents([s]).some(e => e.end >= today && e.start <= soon);
     const badge = isUp ? `<span class="exam-upcoming-badge">예정</span>` : '';
     return `<tr${isUp ? ' class="is-upcoming"' : ''}>
       <td>${s.round}${badge}</td>
@@ -5680,7 +5691,7 @@ function renderExamsPage() {
         CBT 모의고사 체험하기
       </a>
     </div>
-    <p class="exams-sub">SBS아카데미에서 준비할 수 있는 국가자격증 · 민간자격증 시험 일정입니다. D-Day는 오늘 기준 자동 계산됩니다.</p>
+    <p class="exams-sub">SBS아카데미에서 준비할 수 있는 국가자격증 · 민간자격증 시험 일정입니다. D-Day는 오늘 기준으로 자동 계산되고, 시험이 끝나면 다음 시험(필기 → 실기 → 다음 회차)으로 넘어갑니다.</p>
     ${buildExamDDayTable()}
     <div class="exam-tab-row">${tabs}</div>
     ${groups}`;
