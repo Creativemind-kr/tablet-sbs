@@ -1094,6 +1094,19 @@
   .instructor-avatar img { width: 96px; height: 120px; object-fit: cover; object-position: center top; }
   /* 12/14 강사 소개 사진은 배경 없음(투명) → 칸 모서리를 둥글게 자르면 어깨가 깎여서 직각 */
   .instructor-avatar.has-photo { border-radius: 0; }
+  /* 12/14 강사 소개 등장 모션: 탭을 열 때·학과 버튼을 누를 때·스크롤로 카드가 들어올 때 한 번씩(계속 움직이는 효과 없음)
+     사진 속 사람이 아래 선에서 올라오고, 번호·이름·경력이 차례로 떠오름. 편집 모드·'동작 줄이기' 설정이면 끔(instReveal) */
+  .inst-anim .instructor-card:not(.is-in) .instructor-num,
+  .inst-anim .instructor-card:not(.is-in) .instructor-avatar,
+  .inst-anim .instructor-card:not(.is-in) .inst-info > * { opacity: 0; }
+  .inst-anim .instructor-card.is-in .instructor-num { animation: instUp 600ms var(--ease) var(--d, 0ms) both; }
+  .inst-anim .instructor-card.is-in .instructor-avatar.has-photo img { animation: instRise 800ms var(--ease) var(--d, 0ms) both; }
+  .inst-anim .instructor-card.is-in .instructor-avatar:not(.has-photo) { animation: instUp 600ms var(--ease) var(--d, 0ms) both; }
+  .inst-anim .instructor-card.is-in .inst-info > * { animation: instUp 650ms var(--ease) calc(var(--d, 0ms) + 140ms) both; }
+  .inst-anim .instructor-card.is-in .inst-info > :nth-child(2) { animation-delay: calc(var(--d, 0ms) + 220ms); }
+  .inst-anim .instructor-card.is-in .inst-info > :nth-child(n+3) { animation-delay: calc(var(--d, 0ms) + 300ms); }
+  @keyframes instRise { from { opacity: 0; transform: translateY(34%); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+  @keyframes instUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   .inst-no-photo-label { font-size: 10px; font-weight: 600; color: var(--c-text-3); letter-spacing: .04em; }
   .inst-photo-btn {
     position: absolute;
@@ -5149,6 +5162,30 @@ function filterInstructors(dept) {
     btn.classList.toggle('is-active', btn.dataset.dept === dept));
   document.querySelectorAll('.instructor-card[data-dept]').forEach(card =>
     card.style.display = (dept === '전체' || card.dataset.dept === dept) ? '' : 'none');
+  instReveal();
+}
+
+// 12/14 강사 소개 등장 모션(CSS .inst-anim): 보이는 카드를 처음 상태로 되돌리고, 강사 소개 화면(자체 스크롤) 안에 들어오는 카드부터 차례로 등장
+//   한 번에 여러 장이 들어오면 위에서부터 0.09초씩 늦게. 이미 나온 카드는 다시 안 숨김(스크롤을 올려도 그대로)
+let _instIO = null;
+function instReveal() {
+  const grid = document.querySelector('#instructors-content .instructor-grid');
+  if (_instIO) { _instIO.disconnect(); _instIO = null; }
+  if (!grid) return;
+  const off = isEditMode || !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  grid.classList.toggle('inst-anim', !off);
+  if (off) return;
+  const cards = [...grid.querySelectorAll('.instructor-card')];
+  cards.forEach(c => c.classList.remove('is-in'));
+  _instIO = new IntersectionObserver(es => {
+    let n = 0;
+    es.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top).forEach(e => {
+      e.target.style.setProperty('--d', Math.min(n++, 5) * 90 + 'ms');
+      e.target.classList.add('is-in');
+      _instIO.unobserve(e.target);
+    });
+  }, { root: document.getElementById('page-instructors'), threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+  cards.forEach(c => { if (c.style.display !== 'none') _instIO.observe(c); });
 }
 
 function renderInstructorsPage() {
@@ -5204,6 +5241,7 @@ function renderInstructorsPage() {
       ${cards}
       ${em ? `<div style="padding:20px 0;border-top:1px solid var(--c-border)"><button class="admin-add-block" onclick="addInstructor()" style="width:100%;min-height:60px">+ 강사 추가</button></div>` : ''}
     </div>`;
+  if (currentPage === 'instructors') instReveal();
 }
 
 /* ══════════════════════════════════════════════════
@@ -6244,6 +6282,7 @@ function goToPage(pageId) {
   if (['intro','instructors','reviews','jobs'].includes(pageId)) setCourseColor(null);
   if (pageId === 'reviews') loadGoogleReviews();
   currentPage = pageId;
+  if (pageId === 'instructors') instReveal();
 }
 
 /* ══════════════════════════════════════════════════
