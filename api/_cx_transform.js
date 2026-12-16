@@ -47,9 +47,40 @@ function addPcBasics(src) {
   src.records[PC_BASICS.id] = PC_BASICS.record;
 }
 
+// AI유튜브 1~3 개편(12/16): 'AI크리에이터-유튜브'(12주) 한 과정 → 로드맵과 같은 이름의 과정 3개(각 4주·8회)
+// 글은 수정 페이지의 12주 내용을 4주씩 그대로 나눠 씀(1~4주 · 5~8주 · 9~12주, 번호만 Week 01부터 다시)
+// 12주 모양이 아니게 바뀌면 나누지 않고 이름만 새 이름으로 보여 줌. 수정 페이지에서 과정이 이미 나뉘면 손대지 않음
+const YT = { src: 'd09|AI유튜브', rows: [
+  { name: 'AI유튜브 정보형 숏폼제작반', desc: '정보 채널 기획 · 대본 · AI 보이스' },
+  { name: 'AI유튜브 바이럴 숏폼제작반', desc: '스토리 콘티 · 캐릭터 · 모션 연출' },
+  { name: 'AI유튜브 영상제작반', desc: 'AI 음악 · 비트 편집 · 영상 효과' },
+] };
+function splitYoutube(src) {
+  const line = src.lines.find(l => l.id === 'lkg'), rec = src.records[YT.src];
+  const at = line ? line.rows.findIndex(r => (r.src || []).length === 1 && r.src[0] === YT.src && (r.parts || []).length === 3) : -1;
+  if (at < 0 || !rec) return;
+  const row = line.rows[at], part = [[], [], []], seen = new Set();
+  let m = -1, ok = true;
+  (rec.items || []).forEach(it => {
+    const w = /^## Week (\d+)\s*$/i.exec(it);
+    if (w) { seen.add(+w[1]); m = Math.ceil(+w[1] / 4) - 1; it = '## Week ' + String((+w[1] - 1) % 4 + 1).padStart(2, '0'); }
+    if (part[m]) part[m].push(it); else ok = false;
+  });
+  if (!ok || seen.size !== 12) { row.name = 'AI유튜브'; row.parts = YT.rows.map(x => x.name); return; }
+  line.rows.splice(at, 1, ...YT.rows.map((x, i) => {
+    const id = YT.src + '#' + (i + 1);
+    src.records[id] = Object.assign({}, rec, { title: x.name, items: part[i] });
+    const r = Object.assign({}, row, x, { src: [id] });
+    delete r.parts;
+    if (row.stock) r.stock = row.stock.slice(i).concat(row.stock.slice(0, i));   // 참고 사진은 같은 3장을 순서만 다르게
+    return r;
+  }));
+}
+
 function transform(d) {
   const src = JSON.parse(JSON.stringify(d));
   addPcBasics(src);
+  splitYoutube(src);
   const lines = src.lines.map(l => {
     if (l.id === 'l3') fixL3(l, src.lines);
     const nl = {};
