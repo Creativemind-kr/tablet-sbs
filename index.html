@@ -1811,10 +1811,13 @@
   .rm-lg__dot--b { border-color: #a21caf; background: radial-gradient(circle, #fff 0 2.4px, #a21caf 2.8px); }
   /* 아래 자격시험 칸 */
   .rm-foot {
-    left: 24px; right: 24px; bottom: 14px; height: 66px; box-sizing: border-box; display: flex; align-items: center; gap: 10px;
-    padding: 0 8px 0 14px; background: #f8fafc; border: 1.2px solid #e2e8f0; border-radius: 14px;
+    left: 24px; right: 24px; bottom: 14px; height: 112px; box-sizing: border-box; display: flex; align-items: stretch; gap: 10px;
+    padding: 7px 8px 7px 12px; background: #f8fafc; border: 1.2px solid #e2e8f0; border-radius: 14px;
   }
-  .rm-foot__pill { flex-shrink: 0; font-size: 12px; font-weight: 800; color: #fff; background: #0f172a; border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
+  .rm-foot__rows { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .rm-foot__row { display: flex; align-items: center; gap: 10px; }
+  .rm-foot__pill { flex: 0 0 138px; box-sizing: border-box; text-align: center; font-size: 12px; font-weight: 800; color: #fff; background: #0f172a; border-radius: 999px; padding: 6px 4px; white-space: nowrap; }
+  .rm-foot__pill--big { background: #1d4ed8; }
   .rm-cert {
     flex: 1; min-width: 0; height: 46px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px;
     padding: 0 10px 0 16px; background: #fff; border: 1.2px solid #e2e8f0; border-radius: 10px;
@@ -1823,7 +1826,7 @@
   .rm-cert__n { font-weight: 800; font-size: 16px; line-height: 1.1; color: var(--c); white-space: nowrap; }
   .rm-cert__d { font-size: 10.5px; font-weight: 600; color: #475569; white-space: nowrap; }
   .rm-brand {
-    flex: 0 0 290px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    flex: 0 0 290px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     background: #0f172a; border-radius: 11px;
   }
   .rm-brand__n { font-weight: 800; font-size: 16px; line-height: 1.1; color: #fff; white-space: nowrap; }
@@ -1835,6 +1838,8 @@
   }
   .app.admin-edit .rmap__texts [contenteditable]:focus { outline: 2.5px solid #3B82F6; background: rgba(255,255,255,.9); }
   @font-face { font-family: 'RM Paperlogy'; font-weight: 800; font-display: swap; src: url('fonts/paperlogy-800-rmap.woff2') format('woff2'); }
+  /* 800 파일엔 숫자가 없어 숫자(AI-901)만 같은 글꼴 900 파일에서 */
+  @font-face { font-family: 'RM Paperlogy'; font-weight: 800; font-display: swap; src: url('fonts/paperlogy-900-rmap.woff2') format('woff2'); unicode-range: U+30-39; }
   @font-face { font-family: 'RM Paperlogy'; font-weight: 900; font-display: swap; src: url('fonts/paperlogy-900-rmap.woff2') format('woff2'); }
   /* 확대·축소 버튼: 노선도 오른쪽 아래에 세로로(전체 보기일 때 지도 옆 빈 곳에 놓임) */
   .rmap__tools {
@@ -4599,7 +4604,7 @@ function addSwipeNav(viewsId, navId) {
    - 선·역 점은 SVG, 글씨는 HTML → 편집 모드에서 바로 고침(바꾼 글씨만 UI_DATA.roadmapMap 에 저장)
    - 역 이름 줄바꿈은 글씨 안의 줄바꿈(\n) 그대로
 ══════════════════════════════════════════════════ */
-const RMAP_W = 1600, RMAP_H = 920;   // 노선도 판 크기(px) — 뷰어가 화면에 맞춰 줄이거나 키움
+const RMAP_W = 1600, RMAP_H = 966;   // 노선도 판 크기(px) — 뷰어가 화면에 맞춰 줄이거나 키움
 // 역 종류: g 전공 일반역, a AI 융합역, p PO·완성 종착역, x +AI 특화역, r +수익화 특화역, t 환승역
 const RMAP = {
   title: 'AI CURRICULUM\nROAD MAP',
@@ -4730,6 +4735,10 @@ const RMAP = {
     certs: [['ITQ', '국가공인 정보기술자격', '#1d4ed8'], ['GTQ · GTQi', '국가공인 그래픽기술자격', '#047857'],
             ['AI-pot', 'AI 프롬프트 활용능력', '#0f172a'], ['Adobe ACP', '국제공인 자격시험센터', '#dc2626'],
             ['wrtn.', '생성형 AI 활용능력', '#7c3aed']],
+    // 12/16 둘째 줄: 빅테크 자격증 시험센터(글씨 번호는 위 줄에 이어 f5~)
+    big: '빅테크 시험센터 운영',
+    bigCerts: [['META', 'Meta 공식 디지털 마케팅 자격', '#0866ff'], ['AI-901', 'Microsoft Azure AI 기초 공식 자격', '#107c10'],
+               ['ACU', 'Autodesk 공인 사용자 자격 · 캐드/3D', '#0e7490']],
     brand: 'SBS ACADEMY COMPUTER AIX', branch: 'CHEONAN ASAN',
   },
 };
@@ -4806,7 +4815,7 @@ function renderRoadmapMap() {
   const T = (k, def, cls, style = '', attrs = '') => rmT(k, def, cls, style, attrs, true);    // 제목·범례·아래 칸
   const V = (k, def, cls, style = '', attrs = '') => rmT(k, def, cls, style, attrs, false);   // 노선·순환선(상세 화면에서 고침)
   const W = RMAP_W, H = RMAP_H, cx = W / 2;
-  const ROW_TOP = 128, ROW_BOT = H - 134;  // 첫 줄·마지막 줄 노선 높이(제목은 왼쪽 위, 범례는 오른쪽 위 머리줄)
+  const ROW_TOP = 128, ROW_BOT = H - 180;  // 첫 줄·마지막 줄 노선 높이(제목은 왼쪽 위, 범례는 오른쪽 위 머리줄)
   const CONN_TOP = 226, CONN_BOT = 690;     // 순환선에 붙는 오른쪽 줄들이 고르게 놓이는 높이(갈라진 줄은 맨 위·맨 아래)
   // 가운데 순환선 = 모서리가 둥근 사각형. 맨 위 줄(ROW_TOP)까지 옆면이 닿게 → 모든 노선이 옆면에 바로 수평으로 붙음
   const HW = 150, RC = 28;                   // 가운데에서 옆면까지, 모서리 반지름
@@ -4972,8 +4981,10 @@ function renderRoadmapMap() {
   html.push(`<div class="rm-legend">` + RMAP.legend.map(([t, label], i) =>
     `<div class="rm-lg"><i class="rm-lg__dot rm-lg__dot--${t}"></i>${T('lg' + i, label, 'rm-lg__t')}</div>`).join('') + `</div>`);
   const f = RMAP.foot;
-  html.push(`<div class="rm-foot">` + T('f_center', f.center, 'rm-foot__pill')
-    + f.certs.map(([n, d, c], i) => `<div class="rm-cert" style="--c:${c}">` + T(`f${i}_n`, n, 'rm-cert__n') + T(`f${i}_d`, d, 'rm-cert__d') + `</div>`).join('')
+  const certs = (list, from) => list.map(([n, d, c], i) => `<div class="rm-cert" style="--c:${c}">` + T(`f${from + i}_n`, n, 'rm-cert__n') + T(`f${from + i}_d`, d, 'rm-cert__d') + `</div>`).join('');
+  html.push(`<div class="rm-foot"><div class="rm-foot__rows">`
+    + `<div class="rm-foot__row">` + T('f_center', f.center, 'rm-foot__pill') + certs(f.certs, 0) + `</div>`
+    + `<div class="rm-foot__row">` + T('f_big', f.big, 'rm-foot__pill rm-foot__pill--big') + certs(f.bigCerts, f.certs.length) + `</div></div>`
     + `<div class="rm-brand">` + T('f_brand', f.brand, 'rm-brand__n') + T('f_branch', f.branch, 'rm-brand__b') + `</div></div>`);
 
   svgBox.setAttribute('viewBox', `0 0 ${W} ${H}`);
